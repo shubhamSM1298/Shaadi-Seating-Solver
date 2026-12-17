@@ -1,0 +1,19 @@
+{
+  "seed": 256181,
+  "hall": "A",
+  "hall_name": "Grand Hall",
+  "invited": 400,
+  "attending": 445,
+  "families": 94,
+  "friend_groups": 17,
+  "groom_friends": 43,
+  "bride_friends": 39,
+  "elderly": 31,
+  "wheelchair": 5,
+  "conflict_pairs": 2,
+  "total_seats": 500,
+  "spare_seats": 55,
+  "warm_tables": 23,
+  "late_rsvp_size": 5,
+  "late_rsvp_type": "family"
+}

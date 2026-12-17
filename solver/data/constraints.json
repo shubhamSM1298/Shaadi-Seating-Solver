@@ -1,0 +1,21 @@
+{
+  "conflicts": [
+    {
+      "guest_a": "G027",
+      "guest_b": "G311",
+      "family_a": "F009",
+      "family_b": "F082",
+      "rule": "different tables"
+    },
+    {
+      "guest_a": "G041",
+      "guest_b": "G282",
+      "family_a": "F014",
+      "family_b": "F075",
+      "rule": "different tables"
+    }
+  ],
+  "elderly_min_warmth": 70,
+  "seats_lost_per_wheelchair": 2,
+  "families_stay_together": true
+}
