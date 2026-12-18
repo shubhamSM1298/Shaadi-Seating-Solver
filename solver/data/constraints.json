@@ -1,10 +1,17 @@
 {
   "conflicts": [
     {
-      "guest_a": "G202",
-      "guest_b": "G278",
-      "family_a": "F053",
-      "family_b": "F075",
+      "guest_a": "G057",
+      "guest_b": "G123",
+      "family_a": "F016",
+      "family_b": "F035",
+      "rule": "different tables"
+    },
+    {
+      "guest_a": "G174",
+      "guest_b": "G111",
+      "family_a": "F047",
+      "family_b": "F032",
       "rule": "different tables"
     }
   ],

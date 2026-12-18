@@ -4,9 +4,9 @@
   "group_type": "friends",
   "guests": [
     {
-      "guest_id": "G473",
-      "name": "BrideFriend_473",
-      "age": 33,
+      "guest_id": "G251",
+      "name": "BrideFriend_251",
+      "age": 20,
       "family_id": "F_LATE",
       "side": "bride",
       "group_type": "friends",
@@ -14,9 +14,89 @@
       "wheelchair": false
     },
     {
-      "guest_id": "G474",
-      "name": "BrideFriend_474",
-      "age": 24,
+      "guest_id": "G252",
+      "name": "BrideFriend_252",
+      "age": 38,
+      "family_id": "F_LATE",
+      "side": "bride",
+      "group_type": "friends",
+      "elderly": false,
+      "wheelchair": false
+    },
+    {
+      "guest_id": "G253",
+      "name": "BrideFriend_253",
+      "age": 34,
+      "family_id": "F_LATE",
+      "side": "bride",
+      "group_type": "friends",
+      "elderly": false,
+      "wheelchair": false
+    },
+    {
+      "guest_id": "G254",
+      "name": "BrideFriend_254",
+      "age": 28,
+      "family_id": "F_LATE",
+      "side": "bride",
+      "group_type": "friends",
+      "elderly": false,
+      "wheelchair": false
+    },
+    {
+      "guest_id": "G255",
+      "name": "BrideFriend_255",
+      "age": 25,
+      "family_id": "F_LATE",
+      "side": "bride",
+      "group_type": "friends",
+      "elderly": false,
+      "wheelchair": false
+    },
+    {
+      "guest_id": "G256",
+      "name": "BrideFriend_256",
+      "age": 35,
+      "family_id": "F_LATE",
+      "side": "bride",
+      "group_type": "friends",
+      "elderly": false,
+      "wheelchair": false
+    },
+    {
+      "guest_id": "G257",
+      "name": "BrideFriend_257",
+      "age": 22,
+      "family_id": "F_LATE",
+      "side": "bride",
+      "group_type": "friends",
+      "elderly": false,
+      "wheelchair": false
+    },
+    {
+      "guest_id": "G258",
+      "name": "BrideFriend_258",
+      "age": 22,
+      "family_id": "F_LATE",
+      "side": "bride",
+      "group_type": "friends",
+      "elderly": false,
+      "wheelchair": false
+    },
+    {
+      "guest_id": "G259",
+      "name": "BrideFriend_259",
+      "age": 29,
+      "family_id": "F_LATE",
+      "side": "bride",
+      "group_type": "friends",
+      "elderly": false,
+      "wheelchair": false
+    },
+    {
+      "guest_id": "G260",
+      "name": "BrideFriend_260",
+      "age": 34,
       "family_id": "F_LATE",
       "side": "bride",
       "group_type": "friends",
