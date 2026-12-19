@@ -1,21 +1,30 @@
-"""Garam Baithak API (FastAPI) - wraps the seating solver, the late-RSVP repair
+"""Garam Baithak API (FastAPI): wraps the seating solver, the late-RSVP repair
 and the wedding generator so the floor-plan UI can drive them.
 
-Run from the backend folder:
-    pip install -r requirements.txt
-    uvicorn app:app --reload --port 8000
-Interactive docs: http://localhost:8000/docs
+Runs two ways with the same code:
+  local   uvicorn app:app --reload --port 8000        (state kept in memory)
+  AWS     Lambda container image, handler app.handler  (state kept in DynamoDB)
 
-State lives in memory (one wedding, a stack of plan versions). Day 3 swaps the
-storage for DynamoDB and the solver calls for Lambda; the endpoints stay the same.
+Lambda forgets everything between requests, so each request first loads the
+session from the store and each change is saved back. The wedding itself is not
+stored: it is rebuilt from its seed by the generator (which is deterministic).
+
+Environment variables (all optional locally):
+  GB_TABLE            DynamoDB table name. Unset = keep state in memory.
+  GB_WORK_DIR         where generated weddings are written (Lambda: /tmp/wedding)
+  GB_SOLVER_DIR       folder holding generate_data.py, seating_solver.py, repair_rsvp.py
+  GB_DATA_DIR         the default wedding (default: <solver>/data)
+  GB_ALLOWED_ORIGINS  comma-separated list for CORS (default: *)
 """
 import csv
 import json
 import os
+import random
 import subprocess
 import sys
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional
 
@@ -24,13 +33,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent.parent
-SOLVER_DIR = ROOT / "solver"
+SOLVER_DIR = Path(os.environ.get("GB_SOLVER_DIR") or ROOT / "solver")
 sys.path.insert(0, str(SOLVER_DIR))
 
 import repair_rsvp as rr  # noqa: E402
 import seating_solver as ss  # noqa: E402
 
-DATA_DIR = Path(os.environ.get("GB_DATA_DIR", SOLVER_DIR / "data"))
+DEFAULT_DATA_DIR = Path(os.environ.get("GB_DATA_DIR") or SOLVER_DIR / "data")
+WORK_DIR = Path(os.environ.get("GB_WORK_DIR") or DEFAULT_DATA_DIR)
+MAX_VERSIONS_KEPT = 25      # keeps the DynamoDB item far below its 400 KB limit
 
 
 def _now():
@@ -41,36 +52,136 @@ def _flag(value):
     return str(value).strip().lower() == "true"
 
 
+# ---------------------------------------------------------------- storage
+class MemoryStore:
+    """Local development: the session lives in this process."""
+    kind = "memory"
+
+    def __init__(self):
+        self._blob = None
+
+    def get(self):
+        return json.loads(self._blob) if self._blob else None
+
+    def put(self, data):
+        self._blob = json.dumps(data)
+
+
+class DynamoStore:
+    """AWS: the session is one DynamoDB item (a JSON string, so no number-type surprises)."""
+    kind = "dynamodb"
+    KEY = {"pk": "wedding#current"}
+
+    def __init__(self, table_name):
+        import boto3  # already present in the Lambda Python image
+        self.table = boto3.resource("dynamodb").Table(table_name)
+
+    def get(self):
+        item = self.table.get_item(Key=self.KEY).get("Item")
+        return json.loads(item["blob"]) if item else None
+
+    def put(self, data):
+        self.table.put_item(Item={**self.KEY, "blob": json.dumps(data), "updated": _now()})
+
+
+def make_store():
+    table = os.environ.get("GB_TABLE")
+    return DynamoStore(table) if table else MemoryStore()
+
+
+STORE = make_store()
+
+
+# ---------------------------------------------------------------- wedding files
+def prepare_work_dir(cfg):
+    """Make sure WORK_DIR holds the wedding described by cfg (regenerating it from the seed if not)."""
+    marker = WORK_DIR / ".config.json"
+    try:
+        if marker.is_file() and (WORK_DIR / "guests.csv").is_file() and json.loads(marker.read_text()) == cfg:
+            return WORK_DIR
+    except (OSError, ValueError):
+        pass
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
+    cmd = [sys.executable, str(SOLVER_DIR / "generate_data.py"), "--out", str(WORK_DIR), "--seed", str(cfg["seed"])]
+    if cfg.get("hall"):
+        cmd += ["--hall", cfg["hall"]]
+    if cfg.get("attending") is not None:
+        cmd += ["--attending", str(cfg["attending"])]
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    if done.returncode != 0:
+        raise HTTPException(500, f"Generator failed: {done.stderr[-300:]}")
+    (WORK_DIR / "plan.json").unlink(missing_ok=True)       # a saved plan belongs to the old wedding
+    marker.write_text(json.dumps(cfg))
+    return WORK_DIR
+
+
 # ---------------------------------------------------------------- state
 class State:
     def __init__(self):
         self.lock = threading.RLock()
-        self.load()
+        self._static_key = None
+        self.config = None
+        self.data_dir = DEFAULT_DATA_DIR
+        self.base_unit_info = {}
+        self.clear_dynamic()
 
-    def load(self):
-        """(Re)load the wedding from DATA_DIR and clear every plan."""
-        self.families, self.tables, self.constraints = ss.load_data(str(DATA_DIR))
-        with open(DATA_DIR / "guests.csv", newline="") as f:
+    # -- the wedding itself (read from files, never stored in DynamoDB)
+    def load_static(self, data_dir):
+        self.data_dir = Path(data_dir)
+        self.families, self.tables, self.constraints = ss.load_data(str(data_dir))
+        with open(self.data_dir / "guests.csv", newline="") as f:
             guest_rows = list(csv.DictReader(f))
-        with open(DATA_DIR / "floor_layout.json") as f:
+        with open(self.data_dir / "floor_layout.json") as f:
             self.layout = json.load(f)
-        with open(DATA_DIR / "meta.json") as f:
+        with open(self.data_dir / "meta.json") as f:
             self.meta = json.load(f)
-        with open(DATA_DIR / "late_rsvp.json") as f:
+        with open(self.data_dir / "late_rsvp.json") as f:
             self.late_default = json.load(f)
-
-        self.unit_info = {}
+        self.base_unit_info = {}
         for g in guest_rows:
-            u = self.unit_info.setdefault(
+            u = self.base_unit_info.setdefault(
                 g["family_id"], {"type": g["group_type"], "side": g["side"], "members": []}
             )
             u["members"].append({
                 "guest_id": g["guest_id"], "name": g["name"], "age": int(g["age"]),
                 "elderly": _flag(g["elderly"]), "wheelchair": _flag(g["wheelchair"]),
             })
+
+    def ensure_static(self, cfg):
+        key = json.dumps(cfg, sort_keys=True)
+        if key == self._static_key:
+            return
+        self.load_static(DEFAULT_DATA_DIR if cfg is None else prepare_work_dir(cfg))
+        self._static_key = key
+
+    # -- the session (plan history and late guests, saved in the store)
+    def clear_dynamic(self):
         self.late_families = []      # accepted late RSVP units, in order
         self.versions = []           # plan history, newest last
         self.default_late_used = False
+        self.unit_info = dict(self.base_unit_info)
+
+    def sync(self):
+        """Load the latest session from the store (every request starts here)."""
+        dyn = STORE.get() or {}
+        cfg = dyn.get("config")
+        self.ensure_static(cfg)
+        self.config = cfg
+        self.versions = dyn.get("versions", [])
+        self.late_families = dyn.get("late_families", [])
+        self.default_late_used = dyn.get("default_late_used", False)
+        self.unit_info = dict(self.base_unit_info)
+        self.unit_info.update(dyn.get("late_unit_info", {}))
+
+    def persist(self):
+        self.versions = self.versions[-MAX_VERSIONS_KEPT:]
+        STORE.put({
+            "config": self.config,
+            "versions": self.versions,
+            "late_families": self.late_families,
+            "late_unit_info": {f["id"]: self.unit_info[f["id"]] for f in self.late_families},
+            "default_late_used": self.default_late_used,
+        })
 
     # -- helpers
     def current_families(self):
@@ -105,7 +216,7 @@ class State:
             if body.elderly > body.size or body.wheelchair > body.size:
                 raise HTTPException(422, "elderly and wheelchair cannot exceed size")
             gtype, side = body.group_type or "family", body.side or "groom"
-            if gtype == "family" and body.size < 2 or gtype == "family" and body.size > 6:
+            if gtype == "family" and not 2 <= body.size <= 6:
                 raise HTTPException(422, "a family has 2 to 6 people (use group_type friends for 1 to 10)")
             n0 = self.next_guest_number()
             members = []
@@ -129,6 +240,16 @@ class State:
 
 
 S = State()
+
+
+@contextmanager
+def session(write=False):
+    """One request: take the lock, load the session, and (for changes) save it back."""
+    with S.lock:
+        S.sync()
+        yield
+        if write:
+            S.persist()
 
 
 # ---------------------------------------------------------------- payload builders
@@ -223,8 +344,8 @@ def push_version(kind, plan, moved, **extra):
 # ---------------------------------------------------------------- request models
 class SolveIn(BaseModel):
     time_limit: float = Field(8.0, ge=1, le=60)
-    use_saved: bool = False       # use solver/data/plan.json if it is valid (repeatable demos)
-    save: bool = False            # write the new plan to solver/data/plan.json
+    use_saved: bool = False       # use data/plan.json if it is valid (repeatable demos)
+    save: bool = False            # write the new plan to data/plan.json (local only)
 
 
 class RsvpIn(BaseModel):
@@ -243,19 +364,20 @@ class GenerateIn(BaseModel):
 
 
 # ---------------------------------------------------------------- app
-app = FastAPI(title="Garam Baithak seating API", version="0.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app = FastAPI(title="Garam Baithak seating API", version="0.2.0")
+ORIGINS = [o.strip() for o in os.environ.get("GB_ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["*"], allow_headers=["*"])
 
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "wedding_seed": S.meta.get("seed"), "hall": S.meta.get("hall_name")}
+    return {"status": "ok", "store": STORE.kind}
 
 
 @app.get("/api/wedding")
 def get_wedding():
     """Everything the UI needs: hall, tables, guest groups, rules and the current plan (or null)."""
-    with S.lock:
+    with session():
         return wedding_payload()
 
 
@@ -263,12 +385,12 @@ def get_wedding():
 def solve(body: Optional[SolveIn] = None):
     """Seat everyone from scratch (keeps any late RSVP groups already accepted)."""
     body = body or SolveIn()
-    with S.lock:
+    with session(write=True):
         fams = S.current_families()
         plan, info = None, None
-        if body.use_saved and (DATA_DIR / "plan.json").is_file():
-            with open(DATA_DIR / "plan.json") as f:
-                saved = json.load(f)
+        saved_path = S.data_dir / "plan.json"
+        if body.use_saved and saved_path.is_file():
+            saved = json.loads(saved_path.read_text())
             if set(saved) == {f["id"] for f in fams} and not ss.verify(saved, fams, S.tables, S.constraints):
                 plan, info = saved, {"status": "SAVED", "seconds": 0}
         if plan is None:
@@ -283,8 +405,10 @@ def solve(body: Optional[SolveIn] = None):
                 })
             plan, info = r["plan"], {"status": r["status"], "seconds": r["seconds"]}
         if body.save:
-            with open(DATA_DIR / "plan.json", "w") as f:
-                json.dump(plan, f, indent=2, sort_keys=True)
+            try:
+                saved_path.write_text(json.dumps(plan, indent=2, sort_keys=True))
+            except OSError:
+                raise HTTPException(400, "This deployment cannot save plan.json")
         push_version("solve", plan, [], solver=info)
         return version_payload()
 
@@ -293,7 +417,7 @@ def solve(body: Optional[SolveIn] = None):
 def late_rsvp(body: Optional[RsvpIn] = None):
     """A late family or friend group arrives: repair the current plan with the fewest moves."""
     body = body or RsvpIn()
-    with S.lock:
+    with session(write=True):
         if not S.versions:
             raise HTTPException(409, "Solve the plan first (POST /api/solve)")
         fams = S.current_families()
@@ -333,7 +457,7 @@ def late_rsvp(body: Optional[RsvpIn] = None):
 @app.post("/api/undo")
 def undo():
     """Go back one plan version (and remove the late group that version added)."""
-    with S.lock:
+    with session(write=True):
         if len(S.versions) < 2:
             raise HTTPException(400, "Nothing to undo")
         S.versions.pop()
@@ -348,8 +472,8 @@ def undo():
 @app.post("/api/reset")
 def reset():
     """Clear all plans and late groups; keep the same wedding (for another take of the demo)."""
-    with S.lock:
-        S.load()
+    with session(write=True):
+        S.clear_dynamic()
         return wedding_payload()
 
 
@@ -357,16 +481,23 @@ def reset():
 def generate(body: Optional[GenerateIn] = None):
     """Make a new random wedding (optionally pick seed, hall A or B, head-count)."""
     body = body or GenerateIn()
-    cmd = [sys.executable, str(SOLVER_DIR / "generate_data.py"), "--out", str(DATA_DIR)]
-    if body.seed is not None:
-        cmd += ["--seed", str(body.seed)]
-    if body.hall:
-        cmd += ["--hall", body.hall]
-    if body.attending is not None:
-        cmd += ["--attending", str(body.attending)]
-    with S.lock:
-        done = subprocess.run(cmd, capture_output=True, text=True)
-        if done.returncode != 0:
-            raise HTTPException(500, f"Generator failed: {done.stderr[-300:]}")
-        S.load()
+    cfg = {
+        "seed": body.seed if body.seed is not None else random.SystemRandom().randrange(1_000_000),
+        "hall": body.hall,
+        "attending": body.attending,
+    }
+    with session(write=True):
+        S.load_static(prepare_work_dir(cfg))
+        S._static_key = json.dumps(cfg, sort_keys=True)
+        S.config = cfg
+        S.clear_dynamic()
         return wedding_payload()
+
+
+# ---------------------------------------------------------------- AWS Lambda entry point
+try:
+    from mangum import Mangum
+
+    handler = Mangum(app, lifespan="off")
+except ImportError:           # local development does not need Mangum
+    handler = None

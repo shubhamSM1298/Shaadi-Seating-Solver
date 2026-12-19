@@ -1,19 +1,19 @@
 {
-  "seed": 818091,
+  "seed": 416523,
   "hall": "A",
   "hall_name": "Grand Hall",
   "invited": 400,
   "attending": 250,
-  "families": 53,
-  "friend_groups": 13,
-  "groom_friends": 23,
-  "bride_friends": 30,
-  "elderly": 8,
-  "wheelchair": 3,
+  "families": 55,
+  "friend_groups": 10,
+  "groom_friends": 25,
+  "bride_friends": 21,
+  "elderly": 12,
+  "wheelchair": 5,
   "conflict_pairs": 2,
   "total_seats": 500,
   "spare_seats": 250,
   "warm_tables": 23,
-  "late_rsvp_size": 10,
-  "late_rsvp_type": "friends"
+  "late_rsvp_size": 4,
+  "late_rsvp_type": "family"
 }
