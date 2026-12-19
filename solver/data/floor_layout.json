@@ -1,43 +1,83 @@
 {
   "hall": {
-    "id": "A",
-    "name": "Grand Hall",
-    "width": 30,
-    "height": 20,
+    "id": "M",
+    "name": "Mandap Hall",
+    "width": 49,
+    "height": 31,
     "unit": "meters"
   },
   "heaters": [
     {
       "id": "H1",
-      "x": 2,
-      "y": 2
+      "x": 0.95,
+      "y": 1.15
     },
     {
       "id": "H2",
-      "x": 28,
-      "y": 2
+      "x": 48.05,
+      "y": 1.15
     },
     {
       "id": "H3",
-      "x": 2,
-      "y": 18
+      "x": 0.95,
+      "y": 9.2
     },
     {
       "id": "H4",
-      "x": 28,
-      "y": 18
+      "x": 48.05,
+      "y": 9.2
+    },
+    {
+      "id": "H5",
+      "x": 0.95,
+      "y": 24.5
+    },
+    {
+      "id": "H6",
+      "x": 48.05,
+      "y": 24.5
+    },
+    {
+      "id": "H7",
+      "x": 18.54,
+      "y": 30.15
+    },
+    {
+      "id": "H8",
+      "x": 30.46,
+      "y": 30.15
     }
   ],
   "doors": [
     {
       "id": "D1",
-      "x": 15,
-      "y": 0
+      "label": "Bridal / VIP Door",
+      "x": 7.84,
+      "y": 0,
+      "side": "top"
     },
     {
       "id": "D2",
-      "x": 30,
-      "y": 10
+      "label": "Groom / VIP Door",
+      "x": 41.16,
+      "y": 0,
+      "side": "top"
+    },
+    {
+      "id": "D3",
+      "label": "Kitchen Service",
+      "x": 1.6,
+      "y": 31,
+      "side": "bottom",
+      "width": 1.6
+    },
+    {
+      "id": "D4",
+      "label": "",
+      "x": 47.4,
+      "y": 31,
+      "side": "bottom",
+      "width": 1.6
     }
   ],
   "open_sides": [
@@ -45,576 +85,847 @@
       "id": "O1",
       "start": [
         0,
-        0
+        7.0
       ],
       "end": [
         0,
-        20
-      ]
+        24.0
+      ],
+      "side": "left",
+      "label": "open side \u00b7 cool breeze"
     },
     {
       "id": "O2",
       "start": [
-        0,
-        20
+        49,
+        7.0
       ],
       "end": [
-        30,
-        20
-      ]
+        49,
+        24.0
+      ],
+      "side": "right",
+      "label": "open side \u00b7 cool breeze"
+    },
+    {
+      "id": "O3",
+      "start": [
+        12.25,
+        31
+      ],
+      "end": [
+        20.9,
+        31
+      ],
+      "side": "bottom",
+      "label": "open verandah"
+    },
+    {
+      "id": "O4",
+      "start": [
+        28.1,
+        31
+      ],
+      "end": [
+        36.75,
+        31
+      ],
+      "side": "bottom",
+      "label": "open verandah"
     }
   ],
   "features": [],
   "tables": [
     {
       "table_id": "T01",
-      "x": 2.5,
-      "y": 2,
+      "x": 20.9,
+      "y": 9.3,
       "capacity": 10,
-      "wheelchair_accessible": false,
-      "warmth_score": 84.69,
-      "nearest_heater_distance": 0.5,
-      "nearest_door_distance": 12.66,
-      "nearest_open_side_distance": 2.5
+      "wheelchair_accessible": true,
+      "warmth_score": 58.84,
+      "nearest_heater_distance": 19.95,
+      "nearest_door_distance": 16.03,
+      "nearest_open_side_distance": 20.9,
+      "mandap_visibility": 86.1,
+      "draft_exposure": 2.6,
+      "walking_distance": 22.0,
+      "row": 1,
+      "wing": "Left"
     },
     {
       "table_id": "T02",
-      "x": 5.3,
-      "y": 2,
+      "x": 15.04,
+      "y": 8.73,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 79.14,
-      "nearest_heater_distance": 3.3,
-      "nearest_door_distance": 9.9,
-      "nearest_open_side_distance": 5.3
+      "warmth_score": 59.87,
+      "nearest_heater_distance": 14.1,
+      "nearest_door_distance": 11.32,
+      "nearest_open_side_distance": 15.04,
+      "mandap_visibility": 75.7,
+      "draft_exposure": 7.9,
+      "walking_distance": 24.2,
+      "row": 1,
+      "wing": "Left"
     },
     {
       "table_id": "T03",
-      "x": 8.1,
-      "y": 2,
+      "x": 9.19,
+      "y": 7.65,
       "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 73.22,
-      "nearest_heater_distance": 6.1,
-      "nearest_door_distance": 7.18,
-      "nearest_open_side_distance": 8.1
+      "wheelchair_accessible": false,
+      "warmth_score": 62.81,
+      "nearest_heater_distance": 8.38,
+      "nearest_door_distance": 7.76,
+      "nearest_open_side_distance": 9.19,
+      "mandap_visibility": 67.6,
+      "draft_exposure": 20.3,
+      "walking_distance": 27.9,
+      "row": 1,
+      "wing": "Left"
     },
     {
       "table_id": "T04",
-      "x": 10.9,
-      "y": 2,
+      "x": 28.1,
+      "y": 9.3,
       "capacity": 10,
       "wheelchair_accessible": true,
-      "warmth_score": 66.25,
-      "nearest_heater_distance": 8.9,
-      "nearest_door_distance": 4.56,
-      "nearest_open_side_distance": 10.9
+      "warmth_score": 58.84,
+      "nearest_heater_distance": 19.95,
+      "nearest_door_distance": 16.03,
+      "nearest_open_side_distance": 20.9,
+      "mandap_visibility": 86.1,
+      "draft_exposure": 2.6,
+      "walking_distance": 22.0,
+      "row": 1,
+      "wing": "Right"
     },
     {
       "table_id": "T05",
-      "x": 13.7,
-      "y": 2,
+      "x": 33.96,
+      "y": 8.73,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 58.05,
-      "nearest_heater_distance": 11.7,
-      "nearest_door_distance": 2.39,
-      "nearest_open_side_distance": 13.7
+      "warmth_score": 59.87,
+      "nearest_heater_distance": 14.1,
+      "nearest_door_distance": 11.32,
+      "nearest_open_side_distance": 15.04,
+      "mandap_visibility": 75.7,
+      "draft_exposure": 7.9,
+      "walking_distance": 24.2,
+      "row": 1,
+      "wing": "Right"
     },
     {
       "table_id": "T06",
-      "x": 16.5,
-      "y": 2,
+      "x": 39.81,
+      "y": 7.65,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 59.19,
-      "nearest_heater_distance": 11.5,
-      "nearest_door_distance": 2.5,
-      "nearest_open_side_distance": 16.5
+      "warmth_score": 62.81,
+      "nearest_heater_distance": 8.38,
+      "nearest_door_distance": 7.76,
+      "nearest_open_side_distance": 9.19,
+      "mandap_visibility": 67.6,
+      "draft_exposure": 20.3,
+      "walking_distance": 27.9,
+      "row": 1,
+      "wing": "Right"
     },
     {
       "table_id": "T07",
-      "x": 19.3,
-      "y": 2,
+      "x": 20.9,
+      "y": 13.4,
       "capacity": 10,
       "wheelchair_accessible": true,
-      "warmth_score": 68.61,
-      "nearest_heater_distance": 8.7,
-      "nearest_door_distance": 4.74,
-      "nearest_open_side_distance": 18.0
+      "warmth_score": 59.85,
+      "nearest_heater_distance": 16.91,
+      "nearest_door_distance": 17.96,
+      "nearest_open_side_distance": 17.6,
+      "mandap_visibility": 85.2,
+      "draft_exposure": 2.9,
+      "walking_distance": 18.0,
+      "row": 2,
+      "wing": "Left"
     },
     {
       "table_id": "T08",
-      "x": 22.1,
-      "y": 2,
+      "x": 16.45,
+      "y": 13.16,
       "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 77.24,
-      "nearest_heater_distance": 5.9,
-      "nearest_door_distance": 7.38,
-      "nearest_open_side_distance": 18.0
+      "wheelchair_accessible": false,
+      "warmth_score": 59.92,
+      "nearest_heater_distance": 16.0,
+      "nearest_door_distance": 15.73,
+      "nearest_open_side_distance": 16.45,
+      "mandap_visibility": 78.8,
+      "draft_exposure": 4.0,
+      "walking_distance": 19.6,
+      "row": 2,
+      "wing": "Left"
     },
     {
       "table_id": "T09",
-      "x": 24.9,
-      "y": 2,
+      "x": 11.99,
+      "y": 12.44,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 85.88,
-      "nearest_heater_distance": 3.1,
-      "nearest_door_distance": 9.49,
-      "nearest_open_side_distance": 18.0
+      "warmth_score": 61.98,
+      "nearest_heater_distance": 11.51,
+      "nearest_door_distance": 13.12,
+      "nearest_open_side_distance": 11.99,
+      "mandap_visibility": 72.8,
+      "draft_exposure": 8.6,
+      "walking_distance": 22.4,
+      "row": 2,
+      "wing": "Left"
     },
     {
       "table_id": "T10",
-      "x": 27.7,
-      "y": 2,
+      "x": 7.54,
+      "y": 11.24,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 95.05,
-      "nearest_heater_distance": 0.3,
-      "nearest_door_distance": 8.32,
-      "nearest_open_side_distance": 18.0
+      "warmth_score": 66.75,
+      "nearest_heater_distance": 6.9,
+      "nearest_door_distance": 11.25,
+      "nearest_open_side_distance": 7.54,
+      "mandap_visibility": 67.2,
+      "draft_exposure": 17.9,
+      "walking_distance": 26.0,
+      "row": 2,
+      "wing": "Left"
     },
     {
       "table_id": "T11",
-      "x": 2.5,
-      "y": 6,
+      "x": 28.1,
+      "y": 13.4,
       "capacity": 10,
-      "wheelchair_accessible": false,
-      "warmth_score": 73.23,
-      "nearest_heater_distance": 4.03,
-      "nearest_door_distance": 13.87,
-      "nearest_open_side_distance": 2.5
+      "wheelchair_accessible": true,
+      "warmth_score": 59.85,
+      "nearest_heater_distance": 16.91,
+      "nearest_door_distance": 17.96,
+      "nearest_open_side_distance": 17.6,
+      "mandap_visibility": 85.2,
+      "draft_exposure": 2.9,
+      "walking_distance": 18.0,
+      "row": 2,
+      "wing": "Right"
     },
     {
       "table_id": "T12",
-      "x": 5.3,
-      "y": 6,
+      "x": 34.78,
+      "y": 12.86,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 74.93,
-      "nearest_heater_distance": 5.19,
-      "nearest_door_distance": 11.41,
-      "nearest_open_side_distance": 5.3
+      "warmth_score": 60.75,
+      "nearest_heater_distance": 13.77,
+      "nearest_door_distance": 14.36,
+      "nearest_open_side_distance": 14.22,
+      "mandap_visibility": 75.7,
+      "draft_exposure": 5.9,
+      "walking_distance": 20.8,
+      "row": 2,
+      "wing": "Right"
     },
     {
       "table_id": "T13",
-      "x": 8.1,
-      "y": 6,
+      "x": 41.46,
+      "y": 11.24,
       "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 72.56,
-      "nearest_heater_distance": 7.29,
-      "nearest_door_distance": 9.14,
-      "nearest_open_side_distance": 8.1
+      "wheelchair_accessible": false,
+      "warmth_score": 66.75,
+      "nearest_heater_distance": 6.9,
+      "nearest_door_distance": 11.25,
+      "nearest_open_side_distance": 7.54,
+      "mandap_visibility": 67.2,
+      "draft_exposure": 17.9,
+      "walking_distance": 26.0,
+      "row": 2,
+      "wing": "Right"
     },
     {
       "table_id": "T14",
-      "x": 10.9,
-      "y": 6,
+      "x": 20.05,
+      "y": 17.5,
       "capacity": 10,
       "wheelchair_accessible": true,
-      "warmth_score": 69.01,
-      "nearest_heater_distance": 9.76,
-      "nearest_door_distance": 7.27,
-      "nearest_open_side_distance": 10.9
+      "warmth_score": 61.41,
+      "nearest_heater_distance": 12.74,
+      "nearest_door_distance": 14.21,
+      "nearest_open_side_distance": 13.5,
+      "mandap_visibility": 81.8,
+      "draft_exposure": 6.5,
+      "walking_distance": 14.2,
+      "row": 3,
+      "wing": "Left"
     },
     {
       "table_id": "T15",
-      "x": 13.7,
-      "y": 6,
+      "x": 15.33,
+      "y": 17.28,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 65.78,
-      "nearest_heater_distance": 12.36,
-      "nearest_door_distance": 6.14,
-      "nearest_open_side_distance": 13.7
+      "warmth_score": 61.35,
+      "nearest_heater_distance": 13.27,
+      "nearest_door_distance": 16.5,
+      "nearest_open_side_distance": 13.72,
+      "mandap_visibility": 76.4,
+      "draft_exposure": 5.3,
+      "walking_distance": 16.5,
+      "row": 3,
+      "wing": "Left"
     },
     {
       "table_id": "T16",
-      "x": 16.5,
-      "y": 6,
+      "x": 10.61,
+      "y": 16.61,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 66.1,
-      "nearest_heater_distance": 12.18,
-      "nearest_door_distance": 6.18,
-      "nearest_open_side_distance": 14.0
+      "warmth_score": 61.38,
+      "nearest_heater_distance": 12.17,
+      "nearest_door_distance": 16.84,
+      "nearest_open_side_distance": 10.61,
+      "mandap_visibility": 71.0,
+      "draft_exposure": 8.4,
+      "walking_distance": 20.0,
+      "row": 3,
+      "wing": "Left"
     },
     {
       "table_id": "T17",
-      "x": 19.3,
-      "y": 6,
+      "x": 5.89,
+      "y": 15.49,
       "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 70.41,
-      "nearest_heater_distance": 9.58,
-      "nearest_door_distance": 7.38,
-      "nearest_open_side_distance": 14.0
+      "wheelchair_accessible": false,
+      "warmth_score": 64.01,
+      "nearest_heater_distance": 8.0,
+      "nearest_door_distance": 15.61,
+      "nearest_open_side_distance": 5.89,
+      "mandap_visibility": 65.8,
+      "draft_exposure": 19.8,
+      "walking_distance": 24.2,
+      "row": 3,
+      "wing": "Left"
     },
     {
       "table_id": "T18",
-      "x": 22.1,
-      "y": 6,
+      "x": 28.95,
+      "y": 17.5,
       "capacity": 10,
       "wheelchair_accessible": true,
-      "warmth_score": 75.41,
-      "nearest_heater_distance": 7.13,
-      "nearest_door_distance": 8.85,
-      "nearest_open_side_distance": 14.0
+      "warmth_score": 61.41,
+      "nearest_heater_distance": 12.74,
+      "nearest_door_distance": 14.21,
+      "nearest_open_side_distance": 13.5,
+      "mandap_visibility": 81.8,
+      "draft_exposure": 6.5,
+      "walking_distance": 14.2,
+      "row": 3,
+      "wing": "Right"
     },
     {
       "table_id": "T19",
-      "x": 24.9,
-      "y": 6,
+      "x": 33.67,
+      "y": 17.28,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 77.43,
-      "nearest_heater_distance": 5.06,
-      "nearest_door_distance": 6.48,
-      "nearest_open_side_distance": 14.0
+      "warmth_score": 61.35,
+      "nearest_heater_distance": 13.27,
+      "nearest_door_distance": 16.5,
+      "nearest_open_side_distance": 13.72,
+      "mandap_visibility": 76.4,
+      "draft_exposure": 5.3,
+      "walking_distance": 16.5,
+      "row": 3,
+      "wing": "Right"
     },
     {
       "table_id": "T20",
-      "x": 27.7,
-      "y": 6,
+      "x": 38.39,
+      "y": 16.61,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 77.09,
-      "nearest_heater_distance": 4.01,
-      "nearest_door_distance": 4.61,
-      "nearest_open_side_distance": 14.0
+      "warmth_score": 61.38,
+      "nearest_heater_distance": 12.17,
+      "nearest_door_distance": 16.84,
+      "nearest_open_side_distance": 10.61,
+      "mandap_visibility": 71.0,
+      "draft_exposure": 8.4,
+      "walking_distance": 20.0,
+      "row": 3,
+      "wing": "Right"
     },
     {
       "table_id": "T21",
-      "x": 2.5,
-      "y": 10,
+      "x": 43.11,
+      "y": 15.49,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 65.26,
-      "nearest_heater_distance": 8.02,
-      "nearest_door_distance": 16.01,
-      "nearest_open_side_distance": 2.5
+      "warmth_score": 64.01,
+      "nearest_heater_distance": 8.0,
+      "nearest_door_distance": 15.61,
+      "nearest_open_side_distance": 5.89,
+      "mandap_visibility": 65.8,
+      "draft_exposure": 19.8,
+      "walking_distance": 24.2,
+      "row": 3,
+      "wing": "Right"
     },
     {
       "table_id": "T22",
-      "x": 5.3,
-      "y": 10,
+      "x": 20.9,
+      "y": 21.6,
       "capacity": 10,
-      "wheelchair_accessible": false,
-      "warmth_score": 69.17,
-      "nearest_heater_distance": 8.65,
-      "nearest_door_distance": 13.93,
-      "nearest_open_side_distance": 5.3
+      "wheelchair_accessible": true,
+      "warmth_score": 63.49,
+      "nearest_heater_distance": 8.87,
+      "nearest_door_distance": 10.07,
+      "nearest_open_side_distance": 9.4,
+      "mandap_visibility": 79.8,
+      "draft_exposure": 15.5,
+      "walking_distance": 10.1,
+      "row": 4,
+      "wing": "Left"
     },
     {
       "table_id": "T23",
-      "x": 8.1,
-      "y": 10,
+      "x": 16.74,
+      "y": 21.48,
       "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 69.8,
-      "nearest_heater_distance": 10.06,
-      "nearest_door_distance": 12.15,
-      "nearest_open_side_distance": 8.1
+      "wheelchair_accessible": false,
+      "warmth_score": 64.41,
+      "nearest_heater_distance": 8.85,
+      "nearest_door_distance": 12.28,
+      "nearest_open_side_distance": 9.52,
+      "mandap_visibility": 75.9,
+      "draft_exposure": 12.7,
+      "walking_distance": 12.3,
+      "row": 4,
+      "wing": "Left"
     },
     {
       "table_id": "T24",
-      "x": 10.9,
-      "y": 10,
+      "x": 12.57,
+      "y": 21.13,
       "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 68.46,
-      "nearest_heater_distance": 11.97,
-      "nearest_door_distance": 10.81,
-      "nearest_open_side_distance": 10.0
+      "wheelchair_accessible": false,
+      "warmth_score": 62.28,
+      "nearest_heater_distance": 10.81,
+      "nearest_door_distance": 14.76,
+      "nearest_open_side_distance": 9.87,
+      "mandap_visibility": 71.9,
+      "draft_exposure": 10.4,
+      "walking_distance": 15.5,
+      "row": 4,
+      "wing": "Left"
     },
     {
       "table_id": "T25",
-      "x": 13.7,
-      "y": 10,
+      "x": 8.41,
+      "y": 20.55,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 66.24,
-      "nearest_heater_distance": 14.17,
-      "nearest_door_distance": 10.08,
-      "nearest_open_side_distance": 10.0
+      "warmth_score": 64.56,
+      "nearest_heater_distance": 8.44,
+      "nearest_door_distance": 12.47,
+      "nearest_open_side_distance": 8.41,
+      "mandap_visibility": 67.7,
+      "draft_exposure": 14.7,
+      "walking_distance": 19.2,
+      "row": 4,
+      "wing": "Left"
     },
     {
       "table_id": "T26",
-      "x": 16.5,
-      "y": 10,
+      "x": 4.25,
+      "y": 19.73,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 66.37,
-      "nearest_heater_distance": 14.01,
-      "nearest_door_distance": 10.11,
-      "nearest_open_side_distance": 10.0
+      "warmth_score": 66.35,
+      "nearest_heater_distance": 5.8,
+      "nearest_door_distance": 11.58,
+      "nearest_open_side_distance": 4.25,
+      "mandap_visibility": 63.5,
+      "draft_exposure": 29.5,
+      "walking_distance": 23.2,
+      "row": 4,
+      "wing": "Left"
     },
     {
       "table_id": "T27",
-      "x": 19.3,
-      "y": 10,
+      "x": 28.1,
+      "y": 21.6,
       "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 68.56,
-      "nearest_heater_distance": 11.82,
-      "nearest_door_distance": 10.7,
-      "nearest_open_side_distance": 10.0
+      "wheelchair_accessible": false,
+      "warmth_score": 63.49,
+      "nearest_heater_distance": 8.87,
+      "nearest_door_distance": 10.07,
+      "nearest_open_side_distance": 9.4,
+      "mandap_visibility": 79.8,
+      "draft_exposure": 15.5,
+      "walking_distance": 10.1,
+      "row": 4,
+      "wing": "Right"
     },
     {
       "table_id": "T28",
-      "x": 22.1,
-      "y": 10,
+      "x": 33.65,
+      "y": 21.39,
       "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 68.93,
-      "nearest_heater_distance": 9.94,
-      "nearest_door_distance": 7.9,
-      "nearest_open_side_distance": 10.0
+      "wheelchair_accessible": false,
+      "warmth_score": 63.95,
+      "nearest_heater_distance": 9.32,
+      "nearest_door_distance": 13.27,
+      "nearest_open_side_distance": 9.61,
+      "mandap_visibility": 74.6,
+      "draft_exposure": 11.7,
+      "walking_distance": 13.3,
+      "row": 4,
+      "wing": "Right"
     },
     {
       "table_id": "T29",
-      "x": 24.9,
-      "y": 10,
+      "x": 39.2,
+      "y": 20.77,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 67.28,
-      "nearest_heater_distance": 8.58,
-      "nearest_door_distance": 5.1,
-      "nearest_open_side_distance": 10.0
+      "warmth_score": 63.57,
+      "nearest_heater_distance": 9.6,
+      "nearest_door_distance": 13.11,
+      "nearest_open_side_distance": 9.8,
+      "mandap_visibility": 69.1,
+      "draft_exposure": 11.5,
+      "walking_distance": 17.9,
+      "row": 4,
+      "wing": "Right"
     },
     {
       "table_id": "T30",
-      "x": 27.7,
-      "y": 10,
+      "x": 44.75,
+      "y": 19.73,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 61.09,
-      "nearest_heater_distance": 8.01,
-      "nearest_door_distance": 2.3,
-      "nearest_open_side_distance": 10.0
+      "warmth_score": 66.35,
+      "nearest_heater_distance": 5.8,
+      "nearest_door_distance": 11.58,
+      "nearest_open_side_distance": 4.25,
+      "mandap_visibility": 63.5,
+      "draft_exposure": 29.5,
+      "walking_distance": 23.2,
+      "row": 4,
+      "wing": "Right"
     },
     {
       "table_id": "T31",
-      "x": 2.5,
-      "y": 14,
+      "x": 20.9,
+      "y": 25.7,
       "capacity": 10,
-      "wheelchair_accessible": false,
-      "warmth_score": 73.79,
-      "nearest_heater_distance": 4.03,
-      "nearest_door_distance": 18.77,
-      "nearest_open_side_distance": 2.5
+      "wheelchair_accessible": true,
+      "warmth_score": 66.6,
+      "nearest_heater_distance": 5.04,
+      "nearest_door_distance": 6.41,
+      "nearest_open_side_distance": 5.3,
+      "mandap_visibility": 76.5,
+      "draft_exposure": 35.0,
+      "walking_distance": 6.4,
+      "row": 5,
+      "wing": "Left"
     },
     {
       "table_id": "T32",
-      "x": 5.3,
-      "y": 14,
+      "x": 16.33,
+      "y": 25.59,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 76.02,
-      "nearest_heater_distance": 5.19,
-      "nearest_door_distance": 17.03,
-      "nearest_open_side_distance": 5.3
+      "warmth_score": 69.18,
+      "nearest_heater_distance": 5.07,
+      "nearest_door_distance": 9.8,
+      "nearest_open_side_distance": 5.41,
+      "mandap_visibility": 72.9,
+      "draft_exposure": 26.7,
+      "walking_distance": 9.8,
+      "row": 5,
+      "wing": "Left"
     },
     {
       "table_id": "T33",
-      "x": 8.1,
-      "y": 14,
+      "x": 11.75,
+      "y": 25.27,
       "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 72.53,
-      "nearest_heater_distance": 7.29,
-      "nearest_door_distance": 15.61,
-      "nearest_open_side_distance": 6.0
+      "wheelchair_accessible": false,
+      "warmth_score": 62.3,
+      "nearest_heater_distance": 8.36,
+      "nearest_door_distance": 11.66,
+      "nearest_open_side_distance": 5.75,
+      "mandap_visibility": 69.0,
+      "draft_exposure": 23.0,
+      "walking_distance": 14.0,
+      "row": 5,
+      "wing": "Left"
     },
     {
       "table_id": "T34",
-      "x": 10.9,
-      "y": 14,
+      "x": 7.18,
+      "y": 24.73,
       "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 68.66,
-      "nearest_heater_distance": 9.76,
-      "nearest_door_distance": 14.59,
-      "nearest_open_side_distance": 6.0
+      "wheelchair_accessible": false,
+      "warmth_score": 66.7,
+      "nearest_heater_distance": 6.23,
+      "nearest_door_distance": 8.39,
+      "nearest_open_side_distance": 7.21,
+      "mandap_visibility": 65.0,
+      "draft_exposure": 23.3,
+      "walking_distance": 18.4,
+      "row": 5,
+      "wing": "Left"
     },
     {
       "table_id": "T35",
-      "x": 13.7,
-      "y": 14,
+      "x": 2.6,
+      "y": 23.98,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 65.69,
-      "nearest_heater_distance": 12.36,
-      "nearest_door_distance": 14.06,
-      "nearest_open_side_distance": 6.0
+      "warmth_score": 77.17,
+      "nearest_heater_distance": 1.73,
+      "nearest_door_distance": 7.1,
+      "nearest_open_side_distance": 2.6,
+      "mandap_visibility": 60.8,
+      "draft_exposure": 47.3,
+      "walking_distance": 23.0,
+      "row": 5,
+      "wing": "Left"
     },
     {
       "table_id": "T36",
-      "x": 16.5,
-      "y": 14,
+      "x": 28.1,
+      "y": 25.7,
       "capacity": 10,
-      "wheelchair_accessible": false,
-      "warmth_score": 65.88,
-      "nearest_heater_distance": 12.18,
-      "nearest_door_distance": 14.08,
-      "nearest_open_side_distance": 6.0
+      "wheelchair_accessible": true,
+      "warmth_score": 66.6,
+      "nearest_heater_distance": 5.04,
+      "nearest_door_distance": 6.41,
+      "nearest_open_side_distance": 5.3,
+      "mandap_visibility": 76.5,
+      "draft_exposure": 35.0,
+      "walking_distance": 6.4,
+      "row": 5,
+      "wing": "Right"
     },
     {
       "table_id": "T37",
-      "x": 19.3,
-      "y": 14,
+      "x": 32.67,
+      "y": 25.59,
       "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 68.11,
-      "nearest_heater_distance": 9.58,
-      "nearest_door_distance": 11.42,
-      "nearest_open_side_distance": 6.0
+      "wheelchair_accessible": false,
+      "warmth_score": 69.18,
+      "nearest_heater_distance": 5.07,
+      "nearest_door_distance": 9.8,
+      "nearest_open_side_distance": 5.41,
+      "mandap_visibility": 72.9,
+      "draft_exposure": 26.7,
+      "walking_distance": 9.8,
+      "row": 5,
+      "wing": "Right"
     },
     {
       "table_id": "T38",
-      "x": 22.1,
-      "y": 14,
+      "x": 37.25,
+      "y": 25.27,
       "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 70.6,
-      "nearest_heater_distance": 7.13,
-      "nearest_door_distance": 8.85,
-      "nearest_open_side_distance": 6.0
+      "wheelchair_accessible": false,
+      "warmth_score": 62.3,
+      "nearest_heater_distance": 8.36,
+      "nearest_door_distance": 11.66,
+      "nearest_open_side_distance": 5.75,
+      "mandap_visibility": 69.0,
+      "draft_exposure": 23.0,
+      "walking_distance": 14.0,
+      "row": 5,
+      "wing": "Right"
     },
     {
       "table_id": "T39",
-      "x": 24.9,
-      "y": 14,
+      "x": 41.82,
+      "y": 24.73,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 72.62,
-      "nearest_heater_distance": 5.06,
-      "nearest_door_distance": 6.48,
-      "nearest_open_side_distance": 6.0
+      "warmth_score": 66.7,
+      "nearest_heater_distance": 6.23,
+      "nearest_door_distance": 8.39,
+      "nearest_open_side_distance": 7.21,
+      "mandap_visibility": 65.0,
+      "draft_exposure": 23.3,
+      "walking_distance": 18.4,
+      "row": 5,
+      "wing": "Right"
     },
     {
       "table_id": "T40",
-      "x": 27.7,
-      "y": 14,
+      "x": 46.4,
+      "y": 23.98,
       "capacity": 10,
       "wheelchair_accessible": false,
-      "warmth_score": 72.29,
-      "nearest_heater_distance": 4.01,
-      "nearest_door_distance": 4.61,
-      "nearest_open_side_distance": 6.0
-    },
-    {
-      "table_id": "T41",
-      "x": 2.5,
-      "y": 18,
-      "capacity": 10,
-      "wheelchair_accessible": false,
-      "warmth_score": 84.37,
-      "nearest_heater_distance": 0.5,
-      "nearest_door_distance": 21.91,
-      "nearest_open_side_distance": 2.0
-    },
-    {
-      "table_id": "T42",
-      "x": 5.3,
-      "y": 18,
-      "capacity": 10,
-      "wheelchair_accessible": false,
-      "warmth_score": 74.61,
-      "nearest_heater_distance": 3.3,
-      "nearest_door_distance": 20.45,
-      "nearest_open_side_distance": 2.0
-    },
-    {
-      "table_id": "T43",
-      "x": 8.1,
-      "y": 18,
-      "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 67.72,
-      "nearest_heater_distance": 6.1,
-      "nearest_door_distance": 19.28,
-      "nearest_open_side_distance": 2.0
-    },
-    {
-      "table_id": "T44",
-      "x": 10.9,
-      "y": 18,
-      "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 62.85,
-      "nearest_heater_distance": 8.9,
-      "nearest_door_distance": 18.46,
-      "nearest_open_side_distance": 2.0
-    },
-    {
-      "table_id": "T45",
-      "x": 13.7,
-      "y": 18,
-      "capacity": 10,
-      "wheelchair_accessible": false,
-      "warmth_score": 59.43,
-      "nearest_heater_distance": 11.7,
-      "nearest_door_distance": 18.05,
-      "nearest_open_side_distance": 2.0
-    },
-    {
-      "table_id": "T46",
-      "x": 16.5,
-      "y": 18,
-      "capacity": 10,
-      "wheelchair_accessible": false,
-      "warmth_score": 59.41,
-      "nearest_heater_distance": 11.5,
-      "nearest_door_distance": 15.69,
-      "nearest_open_side_distance": 2.0
-    },
-    {
-      "table_id": "T47",
-      "x": 19.3,
-      "y": 18,
-      "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 62.5,
-      "nearest_heater_distance": 8.7,
-      "nearest_door_distance": 13.36,
-      "nearest_open_side_distance": 2.0
-    },
-    {
-      "table_id": "T48",
-      "x": 22.1,
-      "y": 18,
-      "capacity": 10,
-      "wheelchair_accessible": true,
-      "warmth_score": 66.83,
-      "nearest_heater_distance": 5.9,
-      "nearest_door_distance": 11.24,
-      "nearest_open_side_distance": 2.0
-    },
-    {
-      "table_id": "T49",
-      "x": 24.9,
-      "y": 18,
-      "capacity": 10,
-      "wheelchair_accessible": false,
-      "warmth_score": 73.02,
-      "nearest_heater_distance": 3.1,
-      "nearest_door_distance": 9.49,
-      "nearest_open_side_distance": 2.0
-    },
-    {
-      "table_id": "T50",
-      "x": 27.7,
-      "y": 18,
-      "capacity": 10,
-      "wheelchair_accessible": false,
-      "warmth_score": 82.19,
-      "nearest_heater_distance": 0.3,
-      "nearest_door_distance": 8.32,
-      "nearest_open_side_distance": 2.0
+      "warmth_score": 77.17,
+      "nearest_heater_distance": 1.73,
+      "nearest_door_distance": 7.1,
+      "nearest_open_side_distance": 2.6,
+      "mandap_visibility": 60.8,
+      "draft_exposure": 47.3,
+      "walking_distance": 23.0,
+      "row": 5,
+      "wing": "Right"
     }
-  ]
+  ],
+  "arrangement": "fan",
+  "stage": {
+    "x": 16.17,
+    "y": 0.7,
+    "w": 16.66,
+    "h": 4.5,
+    "steps_left": {
+      "x": 16.72,
+      "y": 5.2,
+      "w": 1.5,
+      "h": 0.55
+    },
+    "steps_right": {
+      "x": 30.78,
+      "y": 5.2,
+      "w": 1.5,
+      "h": 0.55
+    },
+    "ramp": {
+      "x": 32.83,
+      "y": 3.7,
+      "w": 2.6,
+      "h": 1.5
+    }
+  },
+  "mandap": {
+    "x": 22.53,
+    "y": 0.94,
+    "w": 3.95,
+    "h": 3.95,
+    "cx": 24.5,
+    "cy": 2.91
+  },
+  "buffets": [
+    {
+      "id": "B1",
+      "label": "Main Buffet & Chaat",
+      "sub": "Hot mains \u00b7 Starters \u00b7 Salads",
+      "x": 1.8,
+      "y": 28.15,
+      "w": 13.5,
+      "h": 2.0,
+      "station_count": 4
+    },
+    {
+      "id": "B2",
+      "label": "Live Counters & Sweets",
+      "sub": "Tandoor \u00b7 Chai \u00b7 Mithai",
+      "x": 33.7,
+      "y": 28.15,
+      "w": 13.5,
+      "h": 2.0,
+      "station_count": 4
+    }
+  ],
+  "main_entrance": {
+    "id": "MAIN",
+    "label": "Main Entrance",
+    "x": 24.5,
+    "y": 31,
+    "width": 3.4,
+    "side": "bottom"
+  },
+  "emergency_exits": [
+    {
+      "id": "E1",
+      "label": "Exit",
+      "x": 0,
+      "y": 4.3,
+      "side": "left"
+    },
+    {
+      "id": "E2",
+      "label": "Exit",
+      "x": 49,
+      "y": 4.3,
+      "side": "right"
+    },
+    {
+      "id": "E3",
+      "label": "Exit",
+      "x": 0,
+      "y": 26.7,
+      "side": "left"
+    },
+    {
+      "id": "E4",
+      "label": "Exit",
+      "x": 49,
+      "y": 26.7,
+      "side": "right"
+    }
+  ],
+  "walkways": [
+    {
+      "id": "W-main",
+      "x": 22.49,
+      "y": 5.2,
+      "w": 4.02,
+      "h": 25.8,
+      "label": "Main Walkway"
+    },
+    {
+      "id": "W-front",
+      "x": 0.8,
+      "y": 5.2,
+      "w": 47.4,
+      "h": 2.0,
+      "label": "Front Promenade"
+    },
+    {
+      "id": "W-rear",
+      "x": 0.8,
+      "y": 26.22,
+      "w": 47.4,
+      "h": 1.7,
+      "label": "Food Service Walkway"
+    }
+  ],
+  "accessible_routes": [
+    {
+      "id": "AR-main",
+      "d": "M 24.50 30.70 L 24.50 6.42"
+    },
+    {
+      "id": "AR-front",
+      "d": "M 0.5 6.42 L 48.50 6.42"
+    },
+    {
+      "id": "AR-ramp",
+      "d": "M 35.53 6.42 L 35.53 4.45 L 32.93 4.45"
+    },
+    {
+      "id": "AR-rear",
+      "d": "M 1.2 27.07 L 47.80 27.07"
+    },
+    {
+      "id": "AR-wc",
+      "d": "M 47.40 27.07 L 47.40 30.75"
+    },
+    {
+      "id": "AR-kit",
+      "d": "M 1.6 27.07 L 1.6 30.75"
+    }
+  ],
+  "washroom": {
+    "x": 47.4,
+    "y": 31.1,
+    "label": "Washrooms",
+    "sub": "Accessible WC \u00b7 12 m"
+  }
 }

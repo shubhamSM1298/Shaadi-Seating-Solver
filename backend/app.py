@@ -107,6 +107,16 @@ def prepare_work_dir(cfg):
         cmd += ["--hall", cfg["hall"]]
     if cfg.get("attending") is not None:
         cmd += ["--attending", str(cfg["attending"])]
+    if cfg.get("tables") is not None:
+        cmd += ["--tables", str(cfg["tables"])]
+    if cfg.get("seats_per_table") is not None:
+        cmd += ["--seats-per-table", str(cfg["seats_per_table"])]
+    if cfg.get("width") is not None:
+        cmd += ["--width", str(cfg["width"])]
+    if cfg.get("height") is not None:
+        cmd += ["--height", str(cfg["height"])]
+    if cfg.get("arrangement"):
+        cmd += ["--arrangement", str(cfg["arrangement"])]
     done = subprocess.run(cmd, capture_output=True, text=True)
     if done.returncode != 0:
         raise HTTPException(500, f"Generator failed: {done.stderr[-300:]}")
@@ -140,11 +150,16 @@ class State:
         self.base_unit_info = {}
         for g in guest_rows:
             u = self.base_unit_info.setdefault(
-                g["family_id"], {"type": g["group_type"], "side": g["side"], "members": []}
+                g["family_id"], {"type": g["group_type"], "side": g["side"], "vip": False, "members": []}
             )
+            is_vip = _flag(g.get("vip", ""))
+            if is_vip:
+                u["vip"] = True
             u["members"].append({
                 "guest_id": g["guest_id"], "name": g["name"], "age": int(g["age"]),
                 "elderly": _flag(g["elderly"]), "wheelchair": _flag(g["wheelchair"]),
+                "role": g.get("role") or ("grandparent" if _flag(g["elderly"]) else ("friend" if g["group_type"] == "friends" else ("child" if int(g["age"]) < 18 else "relative"))),
+                "vip": is_vip,
             })
 
     def ensure_static(self, cfg):
@@ -192,6 +207,7 @@ class State:
         info = self.unit_info[fam["id"]]
         return {
             "id": fam["id"], "type": info["type"], "side": info["side"], "size": fam["size"],
+            "vip": bool(info.get("vip") or fam.get("vip")),
             "elderly": fam["elderly"], "wheelchair": fam["wheelchair"], "members": info["members"],
         }
 
@@ -233,6 +249,13 @@ class State:
             "id": fid, "size": len(members),
             "elderly": sum(m["elderly"] for m in members),
             "wheelchair": sum(m["wheelchair"] for m in members),
+            "grandparents": sum(m["elderly"] for m in members),
+            "parents": 0,
+            "couples": len(members) if gtype == "family" and len(members) == 2 else 0,
+            "children": 0,
+            "friends": len(members) if gtype == "friends" else 0,
+            "relatives": len(members) if gtype == "family" and len(members) != 2 else 0,
+            "vip": False,
             "guests": [m["guest_id"] for m in members],
             "side": side, "group_type": gtype,
         }
@@ -304,6 +327,7 @@ def version_payload():
         "plan": v["plan"],
         "stats": compute_stats(v["plan"], fams, S.tables, S.constraints, S.unit_info),
         "violations": ss.verify(v["plan"], fams, S.tables, S.constraints, stage=5),
+        "scorecard": ss.evaluate_scorecard(v["plan"], fams, S.tables, S.constraints),
         "moved": v["moved"], "new_unit": v.get("new_unit"),
         "solver": v.get("solver"),
         "history": [{"version": x["version"], "kind": x["kind"], "moved": len(x["moved"]),
@@ -314,13 +338,21 @@ def version_payload():
 def wedding_payload():
     fams = S.current_families()
     d = S.late_default
-    return {
+    layout_meta = {lt["table_id"]: lt for lt in S.layout.get("tables", []) if "table_id" in lt}
+    payload = {
         "meta": S.meta,
         "hall": S.layout["hall"],
         "heaters": S.layout["heaters"], "doors": S.layout["doors"],
         "open_sides": S.layout["open_sides"], "features": S.layout.get("features", []),
-        "tables": [{"id": t["id"], "x": t["x"], "y": t["y"], "capacity": t["capacity"],
-                    "accessible": t["accessible"], "warmth": t["warmth"]} for t in S.tables],
+        "tables": [{
+            "id": t["id"], "x": t["x"], "y": t["y"], "capacity": t["capacity"],
+            "accessible": t["accessible"], "warmth": t["warmth"],
+            "mandap_visibility": t.get("mandap_visibility", 70.0),
+            "draft_exposure": t.get("draft_exposure", 30.0),
+            "walking_distance": t.get("walking_distance", 15.0),
+            **({"row": layout_meta[t["id"]]["row"]} if "row" in layout_meta.get(t["id"], {}) else {}),
+            **({"wing": layout_meta[t["id"]]["wing"]} if "wing" in layout_meta.get(t["id"], {}) else {}),
+        } for t in S.tables],
         "units": [S.unit_payload(f) for f in fams],
         "constraints": S.constraints,
         "prepared_late_rsvp": {
@@ -331,6 +363,11 @@ def wedding_payload():
         },
         "current": version_payload() if S.versions else None,
     }
+    for opt_key in ("arrangement", "stage", "mandap", "buffets", "main_entrance",
+                    "emergency_exits", "walkways", "accessible_routes", "washroom"):
+        if opt_key in S.layout:
+            payload[opt_key] = S.layout[opt_key]
+    return payload
 
 
 def push_version(kind, plan, moved, **extra):
@@ -359,8 +396,13 @@ class RsvpIn(BaseModel):
 
 class GenerateIn(BaseModel):
     seed: Optional[int] = Field(None, ge=0)
-    hall: Optional[str] = Field(None, pattern="^[AB]$")
-    attending: Optional[int] = Field(None, ge=100, le=500)
+    hall: Optional[str] = Field(None, pattern="^[ABM]$")
+    attending: Optional[int] = Field(None, ge=8, le=1200)
+    tables: Optional[int] = Field(None, ge=4, le=100)
+    seats_per_table: Optional[int] = Field(None, ge=4, le=12)
+    width: Optional[float] = Field(None, ge=24, le=90)
+    height: Optional[float] = Field(None, ge=18, le=70)
+    arrangement: Optional[str] = Field(None, pattern="^(fan|rows)$")
 
 
 # ---------------------------------------------------------------- app
@@ -479,12 +521,17 @@ def reset():
 
 @app.post("/api/generate")
 def generate(body: Optional[GenerateIn] = None):
-    """Make a new random wedding (optionally pick seed, hall A or B, head-count)."""
+    """Make a new wedding with any hall (M, A, B), any table count, capacity, dimensions, or guest count."""
     body = body or GenerateIn()
     cfg = {
         "seed": body.seed if body.seed is not None else random.SystemRandom().randrange(1_000_000),
-        "hall": body.hall,
+        "hall": body.hall or "M",
         "attending": body.attending,
+        "tables": body.tables,
+        "seats_per_table": body.seats_per_table,
+        "width": body.width,
+        "height": body.height,
+        "arrangement": body.arrangement,
     }
     with session(write=True):
         S.load_static(prepare_work_dir(cfg))

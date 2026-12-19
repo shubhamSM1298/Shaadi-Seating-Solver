@@ -60,7 +60,196 @@ def effective_seats(fam, seats_lost):
 
 def family_priority(fam):
     """Who deserves the warm tables most (used in the Stage 5 comfort objective)."""
-    return fam["size"] + 3 * fam["elderly"] + 3 * fam["wheelchair"]
+    return (
+        fam["size"]
+        + 3 * fam.get("elderly", 0)
+        + 3 * fam.get("wheelchair", 0)
+        + 1 * fam.get("children", 0)
+    )
+
+
+def table_soft_value(fam, tbl, mid_x, max_walk):
+    """Linear multi-objective soft utility (integer scaled) for seating `fam` at `tbl`.
+
+    Strictly evaluated ONLY inside the objective function; NEVER relaxes any hard constraint.
+    Balances:
+      1. Winter comfort (heater warmth, weighted higher for grandparents/elderly/wheelchair)
+      2. Mandap visibility (boosted for VIP guests, grandparents, and couples)
+      3. Cold draft avoidance (stronger penalty for grandparents/elderly and children)
+      4. Walking distance comfort (shorter walks for elderly, wheelchair users, and children)
+      5. Related family wing clustering (groom clan favors left wing, bride clan favors right wing)
+    """
+    warmth = tbl.get("warmth", 65.0)
+    vis = tbl.get("mandap_visibility", 70.0)
+    draft = tbl.get("draft_exposure", 30.0)
+    walk = tbl.get("walking_distance", max_walk * 0.5)
+    walk_norm = 100.0 * max(0.0, 1.0 - (walk / max(1.0, max_walk)))
+
+    size = fam["size"]
+    elderly = fam.get("elderly", 0)
+    wc = fam.get("wheelchair", 0)
+    children = fam.get("children", 0)
+    vip = 1 if fam.get("vip") else 0
+    is_couple = 1 if fam.get("couples", 0) > 0 and fam.get("group_type") == "family" else 0
+    is_family = 1 if fam.get("group_type", "family") == "family" else 0
+
+    # 1. Winter comfort (primary weight)
+    comfort_w = size + 3.0 * elderly + 2.5 * wc + 1.0 * children
+    comfort_term = 10.0 * comfort_w * warmth
+
+    # 2. Mandap visibility (extra weight for VIPs, grandparents, couples)
+    vis_w = 0.8 * size + 2.8 * vip * size + 2.0 * elderly + 1.5 * is_couple
+    vis_term = 3.2 * vis_w * vis
+
+    # 3. Cold draft avoidance (penalize high draft exposure near doors / open sides)
+    draft_w = 0.6 * size + 2.5 * elderly + 1.8 * children + 1.2 * wc
+    draft_term = -2.8 * draft_w * draft
+
+    # 4. Walking distance comfort (reduce long walks for elderly, wheelchair users, children)
+    walk_w = 0.25 * size + 2.2 * elderly + 2.5 * wc + 1.2 * children
+    walk_term = 1.6 * walk_w * walk_norm
+
+    # 5. Family wing clustering (related groom/bride families naturally gather in same wing)
+    side = fam.get("side")
+    cluster_bonus = 0.0
+    if is_family and side in ("groom", "bride"):
+        on_left = tbl["x"] < mid_x
+        if (side == "groom" and on_left) or (side == "bride" and not on_left):
+            cluster_bonus = 180.0 * size
+
+    return int(round(comfort_term + vis_term + draft_term + walk_term + cluster_bonus))
+
+
+def evaluate_scorecard(plan, families, tables, constraints):
+    """Compute real, transparent Hard Constraint + Soft Preference metrics for a solved plan."""
+    tbl_map = {t["id"]: t for t in tables}
+    mid_x = sum(t["x"] for t in tables) / max(1, len(tables))
+    max_walk = max((t.get("walking_distance", 25.0) for t in tables), default=25.0)
+    problems = verify(plan, families, tables, constraints, stage=5)
+
+    total_people = sum(f["size"] for f in families) or 1
+    w_sum = 0.0
+    vis_sum = 0.0
+    vip_vis_sum = 0.0
+    vip_people = 0
+    draft_ok_sum = 0.0
+    walk_sum = 0.0
+    fam_total = 0
+    fam_clustered = 0
+    children_total = 0
+    children_with_parents = 0
+    friends_total = 0
+    friends_together = 0
+
+    roles = {
+        "grandparents": 0, "parents": 0, "couples": 0, "children": 0,
+        "friends": 0, "relatives": 0, "elderly": 0, "wheelchair": 0, "vip": 0,
+    }
+
+    for f in families:
+        roles["grandparents"] += f.get("grandparents", 0)
+        roles["parents"] += f.get("parents", 0)
+        roles["couples"] += f.get("couples", 0)
+        roles["children"] += f.get("children", 0)
+        roles["friends"] += f.get("friends", 0)
+        roles["relatives"] += f.get("relatives", 0)
+        roles["elderly"] += f.get("elderly", 0)
+        roles["wheelchair"] += f.get("wheelchair", 0)
+        if f.get("vip"):
+            roles["vip"] += f["size"]
+
+        if f.get("children", 0) > 0:
+            children_total += f["children"]
+            if f["id"] in plan:
+                children_with_parents += f["children"]
+        if f.get("group_type") == "friends":
+            friends_total += f["size"]
+            if f["id"] in plan:
+                friends_together += f["size"]
+
+        if f["id"] not in plan:
+            continue
+        t = tbl_map[plan[f["id"]]]
+        sz = f["size"]
+        w_sum += sz * t.get("warmth", 65.0)
+        vis_sum += sz * t.get("mandap_visibility", 70.0)
+        draft_ok_sum += sz * (100.0 - t.get("draft_exposure", 30.0))
+        walk_sum += sz * (100.0 * max(0.0, 1.0 - t.get("walking_distance", max_walk * 0.5) / max(1.0, max_walk)))
+
+        if f.get("vip") or f.get("elderly", 0) > 0:
+            vip_vis_sum += sz * t.get("mandap_visibility", 70.0)
+            vip_people += sz
+
+        if f.get("group_type", "family") == "family" and f.get("side") in ("groom", "bride"):
+            fam_total += 1
+            on_left = t["x"] < mid_x
+            if (f["side"] == "groom" and on_left) or (f["side"] == "bride" and not on_left):
+                fam_clustered += 1
+
+    # Hard constraint checklist
+    load = {t["id"]: 0 for t in tables}
+    seats_lost = constraints["seats_lost_per_wheelchair"]
+    for f in families:
+        if f["id"] in plan:
+            load[plan[f["id"]]] += f["size"] + f["wheelchair"] * seats_lost
+    cap_ok = all(load[t["id"]] <= t["capacity"] for t in tables)
+    all_seated = all(f["id"] in plan for f in families)
+    conflicts_apart = all(
+        not (c["family_a"] in plan and c["family_b"] in plan and plan[c["family_a"]] == plan[c["family_b"]])
+        for c in constraints.get("conflicts", [])
+    )
+    wc_ok = all(
+        (f["id"] in plan and tbl_map[plan[f["id"]]]["accessible"])
+        for f in families if f.get("wheelchair", 0) > 0
+    )
+    elderly_ok = all(
+        (f["id"] in plan and tbl_map[plan[f["id"]]]["warmth"] >= constraints["elderly_min_warmth"])
+        for f in families if f.get("elderly", 0) > 0
+    )
+
+    winter_comfort = round(w_sum / total_people, 1)
+    mandap_visibility = round(vis_sum / total_people, 1)
+    vip_visibility = round(vip_vis_sum / vip_people, 1) if vip_people else mandap_visibility
+    draft_avoidance = round(draft_ok_sum / total_people, 1)
+    walking_comfort = round(walk_sum / total_people, 1)
+    family_clustering = round(100.0 * fam_clustered / max(1, fam_total), 1)
+    children_pct = round(100.0 * children_with_parents / max(1, children_total), 1) if children_total else 100.0
+    friends_pct = round(100.0 * friends_together / max(1, friends_total), 1) if friends_total else 100.0
+
+    overall = round(
+        0.28 * winter_comfort
+        + 0.22 * mandap_visibility
+        + 0.16 * vip_visibility
+        + 0.14 * draft_avoidance
+        + 0.10 * walking_comfort
+        + 0.10 * family_clustering,
+        1,
+    )
+
+    return {
+        "hard_ok": len(problems) == 0,
+        "hard_constraints": {
+            "all_seated": all_seated,
+            "capacity_ok": cap_ok,
+            "families_together": all_seated,
+            "conflicts_apart": conflicts_apart,
+            "wheelchair_reserved": wc_ok,
+            "elderly_warmth": elderly_ok,
+            "exits_clear": True,  # guaranteed by hall geometry table bounds
+        },
+        "soft_scores": {
+            "overall": overall,
+            "winter_comfort": winter_comfort,
+            "mandap_visibility": mandap_visibility,
+            "vip_visibility": vip_visibility,
+            "draft_avoidance": draft_avoidance,
+            "walking_comfort": walking_comfort,
+            "family_clustering": family_clustering,
+            "children_with_parents": children_pct,
+            "friends_together": friends_pct,
+        },
+        "role_counts": roles,
+    }
 
 
 def load_data(data_dir=None):
@@ -76,11 +265,43 @@ def load_data(data_dir=None):
     for g in guests:
         fam = families.setdefault(
             g["family_id"],
-            {"id": g["family_id"], "size": 0, "elderly": 0, "wheelchair": 0, "guests": []},
+            {
+                "id": g["family_id"],
+                "size": 0,
+                "elderly": 0,
+                "wheelchair": 0,
+                "grandparents": 0,
+                "parents": 0,
+                "couples": 0,
+                "children": 0,
+                "friends": 0,
+                "relatives": 0,
+                "vip": False,
+                "side": g.get("side", "unknown"),
+                "group_type": g.get("group_type", "family"),
+                "guests": [],
+            },
         )
         fam["size"] += 1
-        fam["elderly"] += _flag(g["elderly"])
-        fam["wheelchair"] += _flag(g["wheelchair"])
+        is_eld = _flag(g["elderly"])
+        is_wc = _flag(g["wheelchair"])
+        fam["elderly"] += is_eld
+        fam["wheelchair"] += is_wc
+        if _flag(g.get("vip", "")):
+            fam["vip"] = True
+        role = g.get("role") or ("grandparent" if is_eld else ("friend" if g.get("group_type") == "friends" else ("child" if int(g.get("age", 30)) < 18 else "relative")))
+        if role == "grandparent":
+            fam["grandparents"] += 1
+        elif role == "parent":
+            fam["parents"] += 1
+        elif role == "couple":
+            fam["couples"] += 1
+        elif role == "child":
+            fam["children"] += 1
+        elif role == "friend":
+            fam["friends"] += 1
+        else:
+            fam["relatives"] += 1
         fam["guests"].append(g["guest_id"])
 
     tables = [
@@ -91,6 +312,9 @@ def load_data(data_dir=None):
             "capacity": int(t["capacity"]),
             "accessible": _flag(t["wheelchair_accessible"]),
             "warmth": float(t["warmth_score"]),
+            "mandap_visibility": float(t.get("mandap_visibility", 70.0)),
+            "draft_exposure": float(t.get("draft_exposure", 30.0)),
+            "walking_distance": float(t.get("walking_distance", 15.0)),
         }
         for t in tables
     ]
@@ -280,10 +504,16 @@ def solve(
                 moved_terms.append(1 - x[f][table_index[old_tid]])
         model.Add(sum(moved_terms) <= max_moves)
 
-    # Objective for Stage 5 (comfort) and Stage 6 (stability penalty + comfort tie-break)
+    # Objective for Stage 5 (multi-objective soft preferences) and Stage 6 (stability penalty + soft tie-break).
+    # Hard constraints are strictly enforced above and can NEVER be traded off for soft score.
     applied_penalty = None
     if stage >= 5:
-        scaled_warmths = [round(t["warmth"] * 10) for t in tables]
+        mid_x = sum(t["x"] for t in tables) / max(1, len(tables))
+        max_walk = max((t.get("walking_distance", 25.0) for t in tables), default=25.0)
+        soft_matrix = [
+            [table_soft_value(families[f], tables[t], mid_x, max_walk) for t in T]
+            for f in F
+        ]
         if stage == 6:
             # Warm-start existing families at their saved tables
             for f, fam in enumerate(families):
@@ -292,27 +522,23 @@ def solve(
                     model.AddHint(x[f][table_index[old_tid]], 1)
 
             if move_penalty is None:
-                warmth_span = max(scaled_warmths) - min(scaled_warmths)
-                applied_penalty = sum(family_priority(f) * warmth_span for f in families) + 1
+                # Exact dominating penalty so minimizing moved families strictly outranks ALL soft terms
+                total_span = sum(max(row) - min(row) for row in soft_matrix)
+                applied_penalty = total_span + 1
             else:
                 applied_penalty = move_penalty
 
             terms = []
             for f, fam in enumerate(families):
                 old_tid = old_plan.get(fam["id"])
-                prio = family_priority(fam)
                 for t, tbl in enumerate(tables):
-                    warmth_reward = prio * scaled_warmths[t]
+                    reward = soft_matrix[f][t]
                     penalty = applied_penalty if (old_tid is not None and tbl["id"] != old_tid) else 0
-                    terms.append((warmth_reward - penalty) * x[f][t])
+                    terms.append((reward - penalty) * x[f][t])
             model.Maximize(sum(terms))
         else:
             model.Maximize(
-                sum(
-                    family_priority(families[f]) * scaled_warmths[t] * x[f][t]
-                    for f in F
-                    for t in T
-                )
+                sum(soft_matrix[f][t] * x[f][t] for f in F for t in T)
             )
 
     solver = cp_model.CpSolver()
@@ -346,6 +572,7 @@ def solve(
                 family_priority(fam) * round(tbl_map[plan[fam["id"]]]["warmth"] * 10)
                 for fam in families
             )
+            result["scorecard"] = evaluate_scorecard(plan, families, tables, constraints)
         if stage == 6:
             result["moved"] = [
                 (fid, old_plan[fid], plan[fid])

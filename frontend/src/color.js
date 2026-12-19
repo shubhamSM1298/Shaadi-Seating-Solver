@@ -1,13 +1,15 @@
-// Thermal palette: cold indigo -> violet -> rose -> orange -> gold.
+// Festive yet refined daylight thermal palette for a winter wedding seating planner:
+// cool misty slate -> airy sage-blue -> warm champagne -> sunlit marigold -> rich sindoor-terracotta.
 const STOPS = [
-  [0.0, [29, 42, 107]],
-  [0.3, [106, 61, 154]],
-  [0.55, [200, 70, 107]],
-  [0.78, [242, 139, 48]],
-  [1.0, [255, 211, 107]],
+  [0.0, [78, 122, 158]],   // cool breezy slate-blue
+  [0.28, [139, 179, 189]], // soft misty teal-stone
+  [0.52, [238, 217, 172]], // sunlit champagne sand
+  [0.76, [240, 168, 66]],  // warm haldi marigold
+  [1.0, [207, 83, 46]],    // festive sindoor-terracotta
 ];
-const LOW = 52;
-const HIGH = 96;
+
+const LOW = 54;
+const HIGH = 94;
 
 export function warmthColor(w) {
   const t = Math.max(0, Math.min(1, (w - LOW) / (HIGH - LOW)));
@@ -20,12 +22,23 @@ export function warmthColor(w) {
       return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
     }
   }
-  return "rgb(255, 211, 107)";
+  return "rgb(207, 83, 46)";
 }
 
-// Dark or light text, whichever reads better on the given warmth.
+// High-contrast ink color for table numbers on each thermal stop.
 export function textOn(w) {
-  return w >= 74 ? "#1a1230" : "#ffffff";
+  if (w >= 87) return "#FFFBF5";
+  if (w <= 61) return "#F7FBFC";
+  return "#2A1F16";
 }
 
-export const GRADIENT = `linear-gradient(90deg, ${STOPS.map(([t, c]) => `rgb(${c.join(",")}) ${Math.round(t * 100)}%`).join(", ")})`;
+export function warmthLabel(w) {
+  if (w >= 82) return "Toasty";
+  if (w >= 72) return "Warm";
+  if (w >= 64) return "Mild";
+  return "Cool";
+}
+
+export const GRADIENT = `linear-gradient(90deg, ${STOPS.map(
+  ([t, c]) => `rgb(${c.join(",")}) ${Math.round(t * 100)}%`
+).join(", ")})`;

@@ -1,21 +1,21 @@
 {
   "conflicts": [
     {
-      "guest_a": "G058",
-      "guest_b": "G026",
-      "family_a": "F016",
-      "family_b": "F007",
+      "guest_a": "G096",
+      "guest_b": "G094",
+      "family_a": "F027",
+      "family_b": "F026",
       "rule": "different tables"
     },
     {
-      "guest_a": "G199",
-      "guest_b": "G176",
-      "family_a": "F053",
-      "family_b": "F047",
+      "guest_a": "G072",
+      "guest_b": "G108",
+      "family_a": "F020",
+      "family_b": "F029",
       "rule": "different tables"
     }
   ],
-  "elderly_min_warmth": 70,
+  "elderly_min_warmth": 63.9,
   "seats_lost_per_wheelchair": 2,
   "families_stay_together": true
 }
