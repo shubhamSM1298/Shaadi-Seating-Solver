@@ -3,7 +3,9 @@ import { api } from "./api.js";
 import { buildDerived, findMatches } from "./derive.js";
 import Dashboard from "./Dashboard.jsx";
 import FloorPlan, { Legend } from "./FloorPlan.jsx";
+import FloorPlan3D from "./FloorPlan3D.jsx";
 import { LANGUAGES, useI18n } from "./i18n.jsx";
+import { THEMES, useTheme } from "./themes.jsx";
 import { NewWeddingModal, OverviewTab, RsvpTab, StatsSummary, TableTab } from "./Panels.jsx";
 
 const LENS_KEYS = [
@@ -23,10 +25,16 @@ function describeError(err, t) {
     };
   }
   const d = err.detail;
+  if (Array.isArray(d) && d.length > 0) {
+    return {
+      title: t("errorTitle"),
+      body: d.map((item) => item.msg || JSON.stringify(item)).join(" "),
+    };
+  }
   if (d && typeof d === "object") {
     return {
       title: t("noValidPlan"),
-      body: [d.message, ...(d.suggestions ?? [])].filter(Boolean).join(" "),
+      body: [d.message, ...(d.suggestions ?? [])].filter(Boolean).join(" ") || err.message,
     };
   }
   return { title: t("errorTitle"), body: err.message };
@@ -34,6 +42,7 @@ function describeError(err, t) {
 
 export default function App() {
   const { lang, setLang, t } = useI18n();
+  const { themeId, theme, setThemeId } = useTheme();
   const [wedding, setWedding] = useState(null);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
@@ -47,6 +56,7 @@ export default function App() {
   const [showRoutes, setShowRoutes] = useState(true);
   const [showSightlines, setShowSightlines] = useState(false);
   const [view, setView] = useState("plan"); // "plan" | "dashboard"
+  const [dim, setDim] = useState("2d"); // "2d" | "3d"
 
   const load = useCallback(async () => {
     const w = await api.wedding();
@@ -102,7 +112,7 @@ export default function App() {
     return (
       <div className="app app-loading">
         <div className="loading-card">
-          <Wordmark t={t} />
+          <Wordmark t={t} theme={theme} />
           <div className="loading-lang">
             <LanguagePicker lang={lang} setLang={setLang} />
           </div>
@@ -135,7 +145,7 @@ export default function App() {
     <div className="app">
       <header className="masthead">
         <div className="masthead-left">
-          <Wordmark t={t} />
+          <Wordmark t={t} theme={theme} />
           <div className="mode-switch" role="tablist" aria-label="Workspace view">
             <button
               type="button"
@@ -157,7 +167,7 @@ export default function App() {
             </button>
           </div>
           <div className="context-line">
-            <span>{wedding.hall.name}</span>
+            <span>{!theme.isWedding && wedding.hall.id === "M" ? `${theme.label} Hall` : wedding.hall.name}</span>
             <i className="dot" aria-hidden="true" />
             <span>{t("tablesCount", { n: wedding.tables.length })}</span>
             <i className="dot" aria-hidden="true" />
@@ -173,6 +183,7 @@ export default function App() {
         </div>
 
         <div className="masthead-actions">
+          <ThemePicker themeId={themeId} setThemeId={setThemeId} current={theme} />
           <LanguagePicker lang={lang} setLang={setLang} />
           <button
             type="button"
@@ -225,6 +236,23 @@ export default function App() {
         <section className="sheet" aria-busy={Boolean(busy)}>
           <div className="sheet-toolbar">
             <div className="lens-group" role="tablist" aria-label="Floor plan highlight">
+              <div className="dim-switch" role="group" aria-label="2D or 3D view">
+                <button
+                  type="button"
+                  className={`dim-btn${dim === "2d" ? " active" : ""}`}
+                  onClick={() => setDim("2d")}
+                >
+                  2D
+                </button>
+                <button
+                  type="button"
+                  className={`dim-btn${dim === "3d" ? " active" : ""}`}
+                  onClick={() => setDim("3d")}
+                >
+                  3D
+                </button>
+              </div>
+              <span className="toolbar-sep" aria-hidden="true" />
               {LENS_KEYS.map((item) => (
                 <button
                   key={item.id}
@@ -284,22 +312,31 @@ export default function App() {
           </div>
 
           <div className="floor-frame">
-            <FloorPlan
-              wedding={wedding}
-              tableUnits={tableUnits}
-              tableStats={tableStats}
-              conflictPairs={conflictPairs}
-              conflictTables={conflictTables}
-              brokenTables={brokenTables}
-              selected={selected}
-              onSelect={pickTable}
-              diff={diff}
-              lens={lens}
-              searchMatches={searchMatches}
-              focusPairId={focusPairId}
-              showRoutes={showRoutes}
-              showSightlines={showSightlines}
-            />
+            {dim === "3d" ? (
+              <FloorPlan3D
+                wedding={wedding}
+                tableUnits={tableUnits}
+                selected={selected}
+                onSelect={pickTable}
+              />
+            ) : (
+              <FloorPlan
+                wedding={wedding}
+                tableUnits={tableUnits}
+                tableStats={tableStats}
+                conflictPairs={conflictPairs}
+                conflictTables={conflictTables}
+                brokenTables={brokenTables}
+                selected={selected}
+                onSelect={pickTable}
+                diff={diff}
+                lens={lens}
+                searchMatches={searchMatches}
+                focusPairId={focusPairId}
+                showRoutes={showRoutes}
+                showSightlines={showSightlines}
+              />
+            )}
             {busy && (
               <div className="busy-veil" role="status">
                 <div className="busy-chip">
@@ -399,15 +436,34 @@ export default function App() {
   );
 }
 
-function Wordmark({ t }) {
+function Wordmark({ t, theme }) {
   return (
     <div className="wordmark-block">
       <h1 className="wordmark">
         {t("brand")}
         <i className="wordmark-mark" aria-hidden="true" />
       </h1>
-      <p className="tagline">{t("tagline")}</p>
+      <p className="tagline">{theme.isWedding ? t("tagline") : theme.subtitle}</p>
     </div>
+  );
+}
+
+function ThemePicker({ themeId, setThemeId, current }) {
+  return (
+    <label className="lang-picker" title="Event theme">
+      <i className="theme-dot" style={{ background: current.swatch }} aria-hidden="true" />
+      <select
+        value={themeId}
+        onChange={(e) => setThemeId(e.target.value)}
+        aria-label="Select event theme"
+      >
+        {THEMES.map((th) => (
+          <option key={th.id} value={th.id}>
+            {th.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

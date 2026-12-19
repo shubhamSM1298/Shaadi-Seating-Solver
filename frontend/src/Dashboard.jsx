@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { warmthColor, warmthLabel, textOn } from "./color.js";
 import { tableNum } from "./derive.js";
 import { useI18n } from "./i18n.jsx";
+import { useTheme } from "./themes.jsx";
 
 function locWarmth(w, t) {
   const lbl = warmthLabel(w);
@@ -12,9 +13,9 @@ function locWarmth(w, t) {
 }
 
 // Hand-crafted SVG donut chart comparing Groom (Sindoor) vs Bride (Peacock teal)
-function SideDonut({ groom, bride, t }) {
-  const total = groom + bride || 1;
-  const gPct = groom / total;
+function SideDonut({ aCount, bCount, labelA, labelB, t }) {
+  const total = aCount + bCount || 1;
+  const gPct = aCount / total;
   const r = 42;
   const c = 2 * Math.PI * r;
   const gDash = gPct * c;
@@ -22,7 +23,7 @@ function SideDonut({ groom, bride, t }) {
 
   return (
     <div className="dash-donut-wrap">
-      <svg viewBox="0 0 116 116" className="dash-donut" role="img" aria-label={`Groom ${groom}, Bride ${bride}`}>
+      <svg viewBox="0 0 116 116" className="dash-donut" role="img" aria-label={`${labelA} ${aCount}, ${labelB} ${bCount}`}>
         <circle cx="58" cy="58" r={r} fill="none" stroke="#efe4d2" strokeWidth="14" />
         <circle
           cx="58"
@@ -48,7 +49,7 @@ function SideDonut({ groom, bride, t }) {
           strokeLinecap="butt"
         />
         <text x="58" y="54" textAnchor="middle" className="donut-big">
-          {groom + bride}
+          {aCount + bCount}
         </text>
         <text x="58" y="68" textAnchor="middle" className="donut-sub">
           {t("people")}
@@ -58,14 +59,14 @@ function SideDonut({ groom, bride, t }) {
       <div className="donut-legend">
         <div className="dl-row">
           <i className="dl-dot groom" />
-          <span className="dl-label">{t("lblGroomSide")}</span>
-          <strong>{groom}</strong>
+          <span className="dl-label">{labelA}</span>
+          <strong>{aCount}</strong>
           <span className="dl-pct">{Math.round(gPct * 100)}%</span>
         </div>
         <div className="dl-row">
           <i className="dl-dot bride" />
-          <span className="dl-label">{t("lblBrideSide")}</span>
-          <strong>{bride}</strong>
+          <span className="dl-label">{labelB}</span>
+          <strong>{bCount}</strong>
           <span className="dl-pct">{Math.round((1 - gPct) * 100)}%</span>
         </div>
       </div>
@@ -98,6 +99,7 @@ export default function Dashboard({
   busy,
 }) {
   const { t } = useI18n();
+  const { theme } = useTheme();
   const [filter, setFilter] = useState("all");
   const [sortBy, setSortBy] = useState("number");
 
@@ -214,7 +216,7 @@ export default function Dashboard({
       {/* Header strip */}
       <div className="dash-head">
         <div>
-          <h2 className="dash-title">{t("dashTitle")}</h2>
+          <h2 className="dash-title">{theme.isWedding ? t("dashTitle") : `${theme.label} seating dashboard`}</h2>
           <p className="dash-sub">{t("dashSubtitle")}</p>
         </div>
         {!hasPlan && (
@@ -283,10 +285,30 @@ export default function Dashboard({
       <section className="dash-grid">
         <div className="dash-card">
           <div className="dash-card-head">
-            <h3>{t("sideSplitTitle")}</h3>
+            <h3>
+              {theme.hasSides
+                ? theme.isWedding ? t("sideSplitTitle") : `${theme.sideA} & ${theme.sideB} split`
+                : "Attendee breakdown"}
+            </h3>
             <span className="micro-note">{t("familiesVsFriends")}</span>
           </div>
-          <SideDonut groom={summary.groom} bride={summary.bride} t={t} />
+          {theme.hasSides ? (
+            <SideDonut
+              aCount={summary.groom}
+              bCount={summary.bride}
+              labelA={theme.isWedding ? t("lblGroomSide") : theme.sideA}
+              labelB={theme.isWedding ? t("lblBrideSide") : theme.sideB}
+              t={t}
+            />
+          ) : (
+            <SideDonut
+              aCount={summary.familyGuests}
+              bCount={summary.friendGuests}
+              labelA={t("family")}
+              labelB={t("friends")}
+              t={t}
+            />
+          )}
           <div className="split-meter-wrap">
             <div className="split-meter">
               <span
@@ -317,8 +339,12 @@ export default function Dashboard({
               <WarmBar label={t("lblElderly")} value={cur.stats.avg_warmth_elderly} threshold={threshold} />
               <WarmBar label={t("lblWheelchair")} value={cur.stats.avg_warmth_wheelchair} threshold={threshold} />
               <WarmBar label={t("lblEveryone")} value={cur.stats.avg_warmth} threshold={threshold} />
-              <WarmBar label={t("lblGroomSide")} value={cur.stats.avg_warmth_groom} threshold={threshold} />
-              <WarmBar label={t("lblBrideSide")} value={cur.stats.avg_warmth_bride} threshold={threshold} />
+              {theme.hasSides && (
+                <>
+                  <WarmBar label={theme.isWedding ? t("lblGroomSide") : theme.sideA} value={cur.stats.avg_warmth_groom} threshold={threshold} />
+                  <WarmBar label={theme.isWedding ? t("lblBrideSide") : theme.sideB} value={cur.stats.avg_warmth_bride} threshold={threshold} />
+                </>
+              )}
             </div>
           ) : (
             <p className="dash-empty-inline">{t("dashEmptyNote")}</p>
@@ -485,7 +511,7 @@ export default function Dashboard({
             <div className="dash-warm-list">
               {[
                 ["Winter comfort", cur.scorecard.soft_scores.winter_comfort, "#d4891a"],
-                ["Mandap visibility", cur.scorecard.soft_scores.mandap_visibility, "#c4412a"],
+                [theme.isWedding ? "Mandap visibility" : "Stage visibility", cur.scorecard.soft_scores.mandap_visibility, "var(--terracotta)"],
                 ["VIP visibility", cur.scorecard.soft_scores.vip_visibility, "#a9321e"],
                 ["Draft avoidance", cur.scorecard.soft_scores.draft_avoidance, "#18707a"],
                 ["Family clustering", cur.scorecard.soft_scores.family_clustering, "#25704c"],
@@ -587,8 +613,16 @@ export default function Dashboard({
                     <td>
                       <div className="dt-occ">
                         <div className="seat-bar">
-                          {(st?.groom ?? 0) > 0 && <span className="sb groom" style={{ flex: st.groom }} />}
-                          {(st?.bride ?? 0) > 0 && <span className="sb bride" style={{ flex: st.bride }} />}
+                          {theme.hasSides ? (
+                            <>
+                              {(st?.groom ?? 0) > 0 && <span className="sb groom" style={{ flex: st.groom }} />}
+                              {(st?.bride ?? 0) > 0 && <span className="sb bride" style={{ flex: st.bride }} />}
+                            </>
+                          ) : (
+                            (st?.groom ?? 0) + (st?.bride ?? 0) > 0 && (
+                              <span className="sb attendee" style={{ flex: (st?.groom ?? 0) + (st?.bride ?? 0) }} />
+                            )
+                          )}
                           {clearance > 0 && <span className="sb clear" style={{ flex: clearance }} />}
                           {free > 0 && <span className="sb free" style={{ flex: free }} />}
                         </div>

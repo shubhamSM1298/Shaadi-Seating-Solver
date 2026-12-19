@@ -2,12 +2,23 @@ import { useEffect, useState } from "react";
 import { warmthColor, warmthLabel, textOn } from "./color.js";
 import { describeUnit, explainPlacement, tableNum } from "./derive.js";
 import { useI18n } from "./i18n.jsx";
+import { useTheme } from "./themes.jsx";
 
 const SCALE_MIN = 50;
 const SCALE_MAX = 100;
 
 function scalePct(v) {
   return Math.max(4, Math.min(100, ((v - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100));
+}
+
+function sideLabel(side, theme, t) {
+  if (theme.isWedding) return side === "groom" ? t("groom") : t("bride");
+  return side === "groom" ? theme.sideA : theme.sideB;
+}
+
+function cleanGuestName(name, theme) {
+  if (theme.isWedding || !name) return name;
+  return name.replace(/^(Groom|Bride)Friend_/i, "Guest_");
 }
 
 function localizedWarmthLabel(w, t) {
@@ -20,6 +31,7 @@ function localizedWarmthLabel(w, t) {
 
 export function StatsSummary({ wedding }) {
   const { t } = useI18n();
+  const { theme } = useTheme();
   const cur = wedding.current;
   if (!cur) {
     return (
@@ -89,6 +101,7 @@ export function OverviewTab({
   busy,
 }) {
   const { t } = useI18n();
+  const { theme } = useTheme();
   const cur = wedding.current;
   const threshold = wedding.constraints?.elderly_min_warmth ?? 70;
 
@@ -105,7 +118,7 @@ export function OverviewTab({
         </div>
 
         <button type="button" className="subtle-action" onClick={onOpenNewWedding}>
-          {t("switchHallBtn")}
+          {theme.isWedding ? t("switchHallBtn") : "Switch hall or configure event"}
         </button>
       </div>
     );
@@ -125,8 +138,12 @@ export function OverviewTab({
           <WarmthRow label={t("lblElderly")} value={s.avg_warmth_elderly} threshold={threshold} />
           <WarmthRow label={t("lblWheelchair")} value={s.avg_warmth_wheelchair} threshold={threshold} />
           <WarmthRow label={t("lblEveryone")} value={s.avg_warmth} threshold={threshold} />
-          <WarmthRow label={t("lblGroomSide")} value={s.avg_warmth_groom} threshold={threshold} />
-          <WarmthRow label={t("lblBrideSide")} value={s.avg_warmth_bride} threshold={threshold} />
+          {theme.hasSides && (
+            <>
+              <WarmthRow label={theme.isWedding ? t("lblGroomSide") : theme.sideA} value={s.avg_warmth_groom} threshold={threshold} />
+              <WarmthRow label={theme.isWedding ? t("lblBrideSide") : theme.sideB} value={s.avg_warmth_bride} threshold={threshold} />
+            </>
+          )}
         </div>
         <p className="meta-caption">
           {t("tablesInUse", { used: s.tables_used, total: wedding.tables.length })} ·{" "}
@@ -145,7 +162,7 @@ export function OverviewTab({
             <span className="score-pill">{cur.scorecard.soft_scores.overall}/100</span>
           </div>
           <div className="mini-score-grid">
-            <div><span>Mandap view</span><strong>{cur.scorecard.soft_scores.mandap_visibility}</strong></div>
+            <div><span>{theme.isWedding ? "Mandap view" : "Stage view"}</span><strong>{cur.scorecard.soft_scores.mandap_visibility}</strong></div>
             <div><span>VIP view</span><strong>{cur.scorecard.soft_scores.vip_visibility}</strong></div>
             <div><span>Draft shelter</span><strong>{cur.scorecard.soft_scores.draft_avoidance}</strong></div>
             <div><span>Family cluster</span><strong>{cur.scorecard.soft_scores.family_clustering}%</strong></div>
@@ -204,7 +221,7 @@ export function OverviewTab({
           <span>{t("wheelchairCount", { n: wedding.meta.wheelchair })}</span>
         </div>
         <button type="button" className="subtle-action" onClick={onOpenNewWedding}>
-          {t("switchHallBtn")}
+          {theme.isWedding ? t("switchHallBtn") : "Switch hall or configure event"}
         </button>
       </div>
     </div>
@@ -213,6 +230,7 @@ export function OverviewTab({
 
 export function TableTab({ table, units, stats, conflictInfo, constraints, onSelectTable }) {
   const { t } = useI18n();
+  const { theme } = useTheme();
   if (!table) {
     return (
       <div className="tab-body">
@@ -251,8 +269,14 @@ export function TableTab({ table, units, stats, conflictInfo, constraints, onSel
 
         <div className="seat-bar-wrap">
           <div className="seat-bar" aria-label={`${groom + bride + clearance} / ${table.capacity}`}>
-            {groom > 0 && <span className="sb groom" style={{ flex: groom }} />}
-            {bride > 0 && <span className="sb bride" style={{ flex: bride }} />}
+            {theme.hasSides ? (
+              <>
+                {groom > 0 && <span className="sb groom" style={{ flex: groom }} />}
+                {bride > 0 && <span className="sb bride" style={{ flex: bride }} />}
+              </>
+            ) : (
+              groom + bride > 0 && <span className="sb attendee" style={{ flex: groom + bride }} />
+            )}
             {clearance > 0 && <span className="sb clear" style={{ flex: clearance }} />}
             {free > 0 && <span className="sb free" style={{ flex: free }} />}
           </div>
@@ -273,7 +297,9 @@ export function TableTab({ table, units, stats, conflictInfo, constraints, onSel
             return (
               <article className="unit-card" key={u.id}>
                 <div className="unit-head">
-                  <span className={`side-pill ${u.side}`}>{u.side === "groom" ? t("groom") : t("bride")}</span>
+                  {theme.hasSides && (
+                    <span className={`side-pill ${u.side}`}>{sideLabel(u.side, theme, t)}</span>
+                  )}
                   <strong>{describeUnit(u, t)}</strong>
                   <span className="unit-id">{u.id}</span>
                 </div>
@@ -307,7 +333,7 @@ export function TableTab({ table, units, stats, conflictInfo, constraints, onSel
                 <ul className="member-list">
                   {u.members.map((m) => (
                     <li key={m.guest_id} className="member-chip">
-                      <span>{m.name}</span>
+                      <span>{cleanGuestName(m.name, theme)}</span>
                       {m.role && m.role !== "relative" && m.role !== "friend" && (
                         <em className={`mini-tag role-${m.role}`}>{m.role}</em>
                       )}
@@ -328,6 +354,7 @@ export function TableTab({ table, units, stats, conflictInfo, constraints, onSel
 
 export function RsvpTab({ wedding, disabled, onSubmit, diff, onPickTable, onUndo, canUndo }) {
   const { t } = useI18n();
+  const { theme } = useTheme();
   const [type, setType] = useState("family");
   const [size, setSize] = useState(4);
   const [side, setSide] = useState("groom");
@@ -351,7 +378,7 @@ export function RsvpTab({ wedding, disabled, onSubmit, diff, onPickTable, onUndo
         <h3>{t("rsvpTitle")}</h3>
         <p className="hint-sm">{t("rsvpDesc")}</p>
 
-        <div className="form-grid">
+        <div className={theme.hasSides ? "form-grid" : "form-single"}>
           <div className="field">
             <span className="field-label">{t("groupType")}</span>
             <div className="seg" role="group" aria-label={t("groupType")}>
@@ -364,17 +391,19 @@ export function RsvpTab({ wedding, disabled, onSubmit, diff, onPickTable, onUndo
             </div>
           </div>
 
-          <div className="field">
-            <span className="field-label">{t("side")}</span>
-            <div className="seg" role="group" aria-label={t("side")}>
-              <button type="button" className={side === "groom" ? "on groom" : ""} onClick={() => setSide("groom")}>
-                {t("groom")}
-              </button>
-              <button type="button" className={side === "bride" ? "on bride" : ""} onClick={() => setSide("bride")}>
-                {t("bride")}
-              </button>
+          {theme.hasSides && (
+            <div className="field">
+              <span className="field-label">{t("side")}</span>
+              <div className="seg" role="group" aria-label={t("side")}>
+                <button type="button" className={side === "groom" ? "on groom" : ""} onClick={() => setSide("groom")}>
+                  {sideLabel("groom", theme, t)}
+                </button>
+                <button type="button" className={side === "bride" ? "on bride" : ""} onClick={() => setSide("bride")}>
+                  {sideLabel("bride", theme, t)}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="inputs-row">
@@ -436,7 +465,8 @@ export function RsvpTab({ wedding, disabled, onSubmit, diff, onPickTable, onUndo
           >
             <span className="pb-kicker">{t("preparedRsvp")}</span>
             <span className="pb-main">
-              {prepared.size} {prepared.group_type === "friends" ? t("friends") : t("family")} · {prepared.side === "groom" ? t("groom") : t("bride")}
+              {prepared.size} {prepared.group_type === "friends" ? t("friends") : t("family")}
+              {theme.hasSides ? ` · ${sideLabel(prepared.side, theme, t)}` : ""}
               {prepared.elderly > 0 ? ` · ${t("elderlyCount", { n: prepared.elderly })}` : ""}
               {prepared.wheelchair > 0 ? ` · ${t("wheelchairCount", { n: prepared.wheelchair })}` : ""}
             </span>
@@ -457,6 +487,7 @@ export function RsvpTab({ wedding, disabled, onSubmit, diff, onPickTable, onUndo
 
 function DiffCard({ diff, onPickTable, onUndo, canUndo }) {
   const { t } = useI18n();
+  const { theme } = useTheme();
   if (diff.fits === false) {
     return (
       <div className="receipt alert">
@@ -492,10 +523,14 @@ function DiffCard({ diff, onPickTable, onUndo, canUndo }) {
       </div>
 
       <p className="receipt-summary">
-        {t("placedAt", {
-          size: u.type === "friends" ? t("friendsCount", { n: u.size }) : t("familyOf", { n: u.size }),
-          side: u.side === "groom" ? t("groom") : t("bride"),
-        })}{" "}
+        {theme.hasSides ? (
+          t("placedAt", {
+            size: u.type === "friends" ? t("friendsCount", { n: u.size }) : t("familyOf", { n: u.size }),
+            side: sideLabel(u.side, theme, t),
+          })
+        ) : (
+          `New group (${u.type === "friends" ? t("friendsCount", { n: u.size }) : t("familyOf", { n: u.size })}) placed at`
+        )}{" "}
         <button type="button" className="text-link" onClick={() => onPickTable(u.table)}>
           {t("tableLabel", { n: tableNum(u.table) })}
         </button>.
@@ -544,6 +579,7 @@ function DiffCard({ diff, onPickTable, onUndo, canUndo }) {
 
 export function NewWeddingModal({ open, onClose, onCreate, disabled, current }) {
   const { t } = useI18n();
+  const { theme } = useTheme();
   const [hall, setHall] = useState(current?.hall?.id || "M");
   const [tables, setTables] = useState(current?.tables?.length ? String(current.tables.length) : "40");
   const [seatsPerTable, setSeatsPerTable] = useState(
@@ -603,7 +639,7 @@ export function NewWeddingModal({ open, onClose, onCreate, disabled, current }) 
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-head">
-          <h2 id="new-wedding-title">{t("modalTitle")}</h2>
+          <h2 id="new-wedding-title">{theme.isWedding ? t("modalTitle") : "Configure hall & event"}</h2>
           <button type="button" className="icon-close" onClick={onClose} aria-label="Close">×</button>
         </div>
         <p className="hint-sm">{t("modalDesc")}</p>
@@ -611,8 +647,9 @@ export function NewWeddingModal({ open, onClose, onCreate, disabled, current }) 
           <label>
             <span>{t("hallLayout")}</span>
             <select value={hall} onChange={(e) => setHall(e.target.value)}>
-              <option value="M">{t("hallMandap")}</option>
-              <option value="A">{t("hallGrand")}</option>
+              <option value="M">
+                {theme.isWedding ? t("hallMandap") : `${theme.label} Hall (front-centre stage, configurable tables)`}
+              </option>
               <option value="B">{t("hallCourtyard")}</option>
             </select>
           </label>
@@ -669,7 +706,7 @@ export function NewWeddingModal({ open, onClose, onCreate, disabled, current }) 
           <div className="modal-actions">
             <button type="button" className="btn ghost" onClick={onClose}>{t("cancel")}</button>
             <button type="submit" className="btn primary" disabled={disabled}>
-              {t("generateWedding")}
+              {theme.isWedding ? t("generateWedding") : "Generate layout"}
             </button>
           </div>
         </form>

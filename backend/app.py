@@ -396,7 +396,7 @@ class RsvpIn(BaseModel):
 
 class GenerateIn(BaseModel):
     seed: Optional[int] = Field(None, ge=0)
-    hall: Optional[str] = Field(None, pattern="^[ABM]$")
+    hall: Optional[str] = Field(None, pattern="^[BM]$")
     attending: Optional[int] = Field(None, ge=8, le=1200)
     tables: Optional[int] = Field(None, ge=4, le=100)
     seats_per_table: Optional[int] = Field(None, ge=4, le=12)
@@ -521,7 +521,7 @@ def reset():
 
 @app.post("/api/generate")
 def generate(body: Optional[GenerateIn] = None):
-    """Make a new wedding with any hall (M, A, B), any table count, capacity, dimensions, or guest count."""
+    """Make a new wedding with Mandap Hall (M) or Courtyard Hall (B), any table count, capacity, dimensions, or guest count."""
     body = body or GenerateIn()
     cfg = {
         "seed": body.seed if body.seed is not None else random.SystemRandom().randrange(1_000_000),

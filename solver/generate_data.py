@@ -1,13 +1,12 @@
 """Garam Baithak data generator: a configurable winter wedding for the seating solver.
 
-Supports three hall layouts:
+Supports two hall layouts:
   M  Mandap Hall     rectangular hall with FRONT-CENTRE mandap & stage (never at
                      the geometric centre), ANY number of round dining tables
                      arranged in fan-shaped arcs or organized rows, oriented so
                      guests face the mandap, plus main entrance, emergency exits,
                      doors, open sides, heaters, walkways, wheelchair-accessible
                      routes, food serving areas, and washroom direction.
-  A  Grand Hall      fixed 10 x 5 grid (50 tables), corner heaters
   B  Courtyard Hall  two blocks either side of a central dance floor (50 tables)
 
 Usage examples:
@@ -15,7 +14,7 @@ Usage examples:
   python generate_data.py --hall M --tables 28 --attending 180   # any tables & guests
   python generate_data.py --hall M --tables 40 --seats-per-table 8 --arrangement rows
   python generate_data.py --hall M --width 52 --height 34 --tables 48 --attending 300
-  python generate_data.py --hall A --seed 42                     # classic Grand Hall
+  python generate_data.py --hall B --seed 42                     # Courtyard Hall
 """
 import argparse
 import csv
@@ -44,39 +43,35 @@ def round1(v):
     return round(v, 1)
 
 
-# ---------- Classic Halls A & B ----------
-def hall_a():
-    positions = [(2.5 + col * 2.8, 2 + row * 4, col in {2, 3, 6, 7})
-                 for row in range(5) for col in range(10)]
-    return {
-        "id": "A", "name": "Grand Hall", "width": 30, "height": 20,
-        "heaters": [{"id": "H1", "x": 2, "y": 2}, {"id": "H2", "x": 28, "y": 2},
-                    {"id": "H3", "x": 2, "y": 18}, {"id": "H4", "x": 28, "y": 18}],
-        "doors": [{"id": "D1", "x": 15, "y": 0}, {"id": "D2", "x": 30, "y": 10}],
-        "open_sides": [{"id": "O1", "start": [0, 0], "end": [0, 20]},
-                       {"id": "O2", "start": [0, 20], "end": [30, 20]}],
-        "features": [],
-        "positions": positions,
-        "elderly_min_warmth": 70,
-        "seats_per_table": SEATS_PER_TABLE,
-    }
-
-
+# ---------- Courtyard Hall B ----------
 def hall_b():
     positions = []
     for x0, inner in ((2.5, lambda c: c >= 3), (22.3, lambda c: c <= 1)):
         for r in range(5):
             for c in range(5):
-                positions.append((x0 + 2.8 * c, 4 + 3.6 * r, inner(c)))
+                positions.append((x0 + 2.8 * c, 4.6 + 3.4 * r, inner(c)))
     return {
         "id": "B", "name": "Courtyard Hall", "width": 36, "height": 22,
-        "heaters": [{"id": "H1", "x": 1, "y": 9}, {"id": "H2", "x": 18, "y": 12}],
+        "heaters": [
+            {"id": "H1", "x": 1.1, "y": 1.1},
+            {"id": "H2", "x": 34.9, "y": 1.1},
+            {"id": "H3", "x": 1.1, "y": 20.9},
+            {"id": "H4", "x": 34.9, "y": 20.9},
+        ],
         "doors": [{"id": "D1", "x": 18, "y": 22}, {"id": "D2", "x": 36, "y": 8}],
         "open_sides": [{"id": "O1", "start": [0, 0], "end": [36, 0]},
                        {"id": "O2", "start": [36, 0], "end": [36, 22]}],
-        "features": [{"type": "dance_floor", "x": 15.5, "y": 2, "width": 5, "height": 18}],
+        "stage": {
+            "x": 12.5,
+            "y": 0.55,
+            "w": 11.0,
+            "h": 2.9,
+            "steps_left": {"x": 13.0, "y": 3.45, "w": 1.4, "h": 0.5},
+            "steps_right": {"x": 21.6, "y": 3.45, "w": 1.4, "h": 0.5},
+        },
+        "features": [{"type": "dance_floor", "x": 15.5, "y": 4.6, "width": 5, "height": 15.2}],
         "positions": positions,
-        "elderly_min_warmth": 72,
+        "elderly_min_warmth": 70,
         "seats_per_table": SEATS_PER_TABLE,
     }
 
@@ -379,7 +374,7 @@ def hall_mandap(table_count=40, seats_per_table=10, width=None, height=None, arr
     }
 
 
-HALLS = {"A": hall_a, "B": hall_b, "M": hall_mandap}
+HALLS = {"B": hall_b, "M": hall_mandap}
 
 
 # ---------- Warmth ----------
@@ -401,11 +396,12 @@ def point_to_segment(point, start, end):
 
 def calculate_warmth(hall, x, y):
     p = (x, y)
-    nearest_heater = min(dist(p, (h["x"], h["y"])) for h in hall["heaters"])
+    has_heaters = bool(hall.get("heaters"))
+    nearest_heater = min(dist(p, (h["x"], h["y"])) for h in hall["heaters"]) if has_heaters else 0.0
     all_doors = list(hall["doors"])
     if hall.get("main_entrance"):
         all_doors.append(hall["main_entrance"])
-    nearest_door = min(dist(p, (d["x"], d["y"])) for d in all_doors)
+    nearest_door = min(dist(p, (d["x"], d["y"])) for d in all_doors) if all_doors else 20.0
     nearest_open = min(point_to_segment(p, s["start"], s["end"]) for s in hall["open_sides"]) if hall["open_sides"] else 20.0
     if hall.get("id") == "M":
         # Crisp thermal gradient from heater-adjacent corners to open-side/entrance draughts
@@ -414,6 +410,13 @@ def calculate_warmth(hall, x, y):
             + 44 * math.exp(-nearest_heater / 6.2)
             - 20 * math.exp(-nearest_door / 4.5)
             - 16 * math.exp(-nearest_open / 5.5)
+        )
+    elif not has_heaters:
+        # Courtyard Hall without lamps/heaters: mild shelter away from open sides & doors
+        warmth = (
+            80
+            - 14 * math.exp(-nearest_door / 4.5)
+            - 14 * math.exp(-nearest_open / 5.0)
         )
     else:
         warmth = (
@@ -676,7 +679,7 @@ def make_late_rsvp(rng, total_seats, cap, attending, wheelchair_count, next_gues
 def main():
     parser = argparse.ArgumentParser(description="Generate a configurable wedding for the seating solver")
     parser.add_argument("--seed", type=int, default=None, help="reproduce an earlier wedding")
-    parser.add_argument("--hall", choices=sorted(HALLS), default="M", help="hall layout: M (Mandap), A (Grand), B (Courtyard)")
+    parser.add_argument("--hall", choices=sorted(HALLS), default="M", help="hall layout: M (Mandap), B (Courtyard)")
     parser.add_argument("--tables", type=int, default=None, help="number of round tables for Mandap Hall (4 to 100)")
     parser.add_argument("--seats-per-table", type=int, default=None, help="chairs per table (4 to 12)")
     parser.add_argument("--width", type=float, default=None, help="hall width in meters (Mandap Hall)")

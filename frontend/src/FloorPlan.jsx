@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { warmthColor, textOn, warmthLabel, GRADIENT } from "./color.js";
 import { tableNum } from "./derive.js";
 import { useI18n } from "./i18n.jsx";
+import { useTheme } from "./themes.jsx";
 
 const SEAT_RING = 1.2;
 const TABLE_R = 0.84;
@@ -59,17 +60,17 @@ function locWarmth(w, t) {
   return t("warmCool");
 }
 
-function locDoorLabel(raw, t) {
+function locDoorLabel(raw, t, theme) {
   if (!raw) return "";
   const low = raw.toLowerCase();
-  if (low.includes("bridal")) return t("doorBridal");
-  if (low.includes("groom")) return t("doorGroom");
+  if (low.includes("bridal")) return theme?.isWedding === false ? "Speaker / VIP Door" : t("doorBridal");
+  if (low.includes("groom")) return theme?.isWedding === false ? "Staff / VIP Door" : t("doorGroom");
   if (low.includes("kitchen")) return t("doorKitchen");
   return raw;
 }
 
 // Architectural double-door / main entrance / emergency exit renderer
-function ArchDoor({ d, W, H, kind = "door", t }) {
+function ArchDoor({ d, W, H, kind = "door", t, theme }) {
   const x = d.x;
   const y = d.y;
   const width = d.width || (kind === "entrance" ? 3.4 : kind === "exit" ? 1.7 : 1.6);
@@ -114,7 +115,7 @@ function ArchDoor({ d, W, H, kind = "door", t }) {
         )}
         {kind === "door" && d.label !== "" && (
           <text x={x} y={side === "top" ? -0.68 : y + 1.25} className="mp-arch-label" textAnchor="middle" dominantBaseline="central">
-            {locDoorLabel(d.label, t) || "door"}
+            {locDoorLabel(d.label, t, theme) || "door"}
           </text>
         )}
       </g>
@@ -308,6 +309,7 @@ export default function FloorPlan({
   showSightlines = false,
 }) {
   const { t } = useI18n();
+  const { theme } = useTheme();
   const [hoveredId, setHoveredId] = useState(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -500,8 +502,8 @@ export default function FloorPlan({
           </pattern>
 
           <pattern id="mp-mandap-weave" width="0.8" height="0.8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="0.8" height="0.8" fill="#FFECC8" />
-            <line x1="0" y1="0" x2="0" y2="0.8" stroke="rgba(196, 65, 42, 0.2)" strokeWidth="0.075" />
+            <rect width="0.8" height="0.8" fill={theme.isWedding ? "#FFECC8" : theme.palette3d.stage} />
+            <line x1="0" y1="0" x2="0" y2="0.8" stroke={theme.swatch} strokeOpacity="0.22" strokeWidth="0.075" />
           </pattern>
 
           <marker id="arrowhead" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="4.6" markerHeight="4.6" orient="auto-start-reverse">
@@ -627,8 +629,8 @@ export default function FloorPlan({
           <OpenSide key={s.id} s={s} W={W} H={H} t={t} />
         ))}
 
-        {/* Stage & Front-Centre Mandap */}
-        {hasMandap && (
+        {/* Stage (with Mandap in Mandap Hall, or standalone Stage in Courtyard Hall) */}
+        {stage && (
           <g className="mp-stage-group" filter="url(#disc-shadow)">
             <rect x={stage.x} y={stage.y} width={stage.w} height={stage.h} rx="0.3" className="mp-stage" />
             <rect x={stage.x + 0.24} y={stage.y + 0.24} width={stage.w - 0.48} height={stage.h - 0.48} rx="0.18" className="mp-stage-trim" />
@@ -664,43 +666,93 @@ export default function FloorPlan({
               </g>
             )}
 
-            <text
-              x={stage.x + (mandap.x - stage.x) / 2}
-              y={stage.y + stage.h * 0.52}
-              className="mp-stage-side-label"
-              textAnchor="middle"
-              dominantBaseline="central"
-            >
-              {t("stage")}
-            </text>
-            <text
-              x={mandap.x + mandap.w + (stage.x + stage.w - (mandap.x + mandap.w)) / 2}
-              y={stage.y + stage.h * 0.52}
-              className="mp-stage-side-label"
-              textAnchor="middle"
-              dominantBaseline="central"
-            >
-              {t("stage")}
-            </text>
+            {hasMandap ? (
+              <>
+                <text
+                  x={stage.x + (mandap.x - stage.x) / 2}
+                  y={stage.y + stage.h * 0.52}
+                  className="mp-stage-side-label"
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                >
+                  {t("stage")}
+                </text>
+                <text
+                  x={mandap.x + mandap.w + (stage.x + stage.w - (mandap.x + mandap.w)) / 2}
+                  y={stage.y + stage.h * 0.52}
+                  className="mp-stage-side-label"
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                >
+                  {t("stage")}
+                </text>
 
-            {/* Mandap canopy */}
-            <rect x={mandap.x} y={mandap.y} width={mandap.w} height={mandap.h} rx="0.2" fill="url(#mp-mandap-weave)" className="mp-mandap" />
-            <line x1={mandap.x} y1={mandap.y} x2={mandap.x + mandap.w} y2={mandap.y + mandap.h} className="mp-drape" />
-            <line x1={mandap.x + mandap.w} y1={mandap.y} x2={mandap.x} y2={mandap.y + mandap.h} className="mp-drape" />
-            <rect x={mandap.cx - 0.56} y={mandap.cy - 0.56} width="1.12" height="1.12" rx="0.08" className="mp-kund-outer" />
-            <rect x={mandap.cx - 0.32} y={mandap.cy - 0.32} width="0.64" height="0.64" rx="0.06" className="mp-kund-inner" />
-            <circle cx={mandap.cx} cy={mandap.cy} r="0.15" className="mp-kund-fire" />
-            {[
-              [mandap.x, mandap.y],
-              [mandap.x + mandap.w, mandap.y],
-              [mandap.x, mandap.y + mandap.h],
-              [mandap.x + mandap.w, mandap.y + mandap.h],
-            ].map(([px, py], i) => (
-              <circle key={i} cx={px} cy={py} r="0.22" className="mp-pillar" />
-            ))}
-            <text x={mandap.cx} y={mandap.y + mandap.h - 0.4} className="mp-mandap-label" textAnchor="middle" dominantBaseline="central">
-              {t("mandap")}
-            </text>
+                {theme.isWedding ? (
+                  <>
+                    {/* Ornate Wedding Mandap canopy */}
+                    <rect x={mandap.x} y={mandap.y} width={mandap.w} height={mandap.h} rx="0.2" fill="url(#mp-mandap-weave)" className="mp-mandap" />
+                    <line x1={mandap.x} y1={mandap.y} x2={mandap.x + mandap.w} y2={mandap.y + mandap.h} className="mp-drape" />
+                    <line x1={mandap.x + mandap.w} y1={mandap.y} x2={mandap.x} y2={mandap.y + mandap.h} className="mp-drape" />
+                    <rect x={mandap.cx - 0.56} y={mandap.cy - 0.56} width="1.12" height="1.12" rx="0.08" className="mp-kund-outer" />
+                    <rect x={mandap.cx - 0.32} y={mandap.cy - 0.32} width="0.64" height="0.64" rx="0.06" className="mp-kund-inner" />
+                    <circle cx={mandap.cx} cy={mandap.cy} r="0.15" className="mp-kund-fire" />
+                    {[
+                      [mandap.x, mandap.y],
+                      [mandap.x + mandap.w, mandap.y],
+                      [mandap.x, mandap.y + mandap.h],
+                      [mandap.x + mandap.w, mandap.y + mandap.h],
+                    ].map(([px, py], i) => (
+                      <circle key={i} cx={px} cy={py} r="0.22" className="mp-pillar" />
+                    ))}
+                    <text
+                      x={mandap.cx}
+                      y={mandap.y + mandap.h - 0.4}
+                      className="mp-mandap-label"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {t("mandap")}
+                    </text>
+                  </>
+                ) : theme.id === "corporate" ? (
+                  <g>
+                    {/* Clean Conference Podium & Backdrop Screen */}
+                    <rect x={stage.x + 2.4} y={stage.y + 0.32} width={stage.w - 4.8} height="0.22" rx="0.08" fill={theme.swatch} opacity="0.85" />
+                    <rect x={mandap.cx - 1.3} y={mandap.cy - 0.55} width="2.6" height="1.1" rx="0.18" fill="#ffffff" stroke={theme.swatch} strokeWidth="0.1" />
+                    <text x={mandap.cx} y={mandap.cy} className="mp-mandap-label" textAnchor="middle" dominantBaseline="central">
+                      {theme.focal}
+                    </text>
+                  </g>
+                ) : theme.id === "concert" ? (
+                  <g>
+                    {/* Open Main Stage with Left/Right Speaker Stacks */}
+                    <rect x={stage.x + 0.7} y={stage.y + 0.55} width="1.1" height="2.2" rx="0.14" fill="#3a2640" opacity="0.82" />
+                    <rect x={stage.x + stage.w - 1.8} y={stage.y + 0.55} width="1.1" height="2.2" rx="0.14" fill="#3a2640" opacity="0.82" />
+                    <text x={mandap.cx} y={mandap.cy + 0.15} className="mp-mandap-label" style={{ fontSize: "0.72px" }} textAnchor="middle" dominantBaseline="central">
+                      {theme.focal}
+                    </text>
+                  </g>
+                ) : (
+                  <g>
+                    {/* Banquet Host Head Table */}
+                    <rect x={mandap.cx - 2.6} y={mandap.cy - 0.65} width="5.2" height="1.3" rx="0.22" fill="#fcfefb" stroke={theme.swatch} strokeWidth="0.11" />
+                    <text x={mandap.cx} y={mandap.cy} className="mp-mandap-label" textAnchor="middle" dominantBaseline="central">
+                      {theme.focal}
+                    </text>
+                  </g>
+                )}
+              </>
+            ) : (
+              <text
+                x={stage.x + stage.w / 2}
+                y={stage.y + stage.h / 2}
+                className="mp-mandap-label"
+                textAnchor="middle"
+                dominantBaseline="central"
+              >
+                {t("stage")}
+              </text>
+            )}
           </g>
         )}
 
@@ -727,12 +779,12 @@ export default function FloorPlan({
 
         {/* Doors, Main Entrance & Emergency Exits */}
         {doors.map((d) => (
-          <ArchDoor key={d.id} d={d} W={W} H={H} kind="door" t={t} />
+          <ArchDoor key={d.id} d={d} W={W} H={H} kind="door" t={t} theme={theme} />
         ))}
         {emergencyExits.map((e) => (
-          <ArchDoor key={e.id} d={e} W={W} H={H} kind="exit" t={t} />
+          <ArchDoor key={e.id} d={e} W={W} H={H} kind="exit" t={t} theme={theme} />
         ))}
-        {mainEntrance && <ArchDoor d={mainEntrance} W={W} H={H} kind="entrance" t={t} />}
+        {mainEntrance && <ArchDoor d={mainEntrance} W={W} H={H} kind="entrance" t={t} theme={theme} />}
 
         {/* Geometric centre crosshair (Mandap Hall) showing mandap is NOT at geometric centre */}
         {hasMandap && (
@@ -839,7 +891,7 @@ export default function FloorPlan({
                 if (s.kind === "clear") {
                   return <circle key={i} cx={s.cx} cy={s.cy} r="0.15" className="seat-clear" />;
                 }
-                const cls = `seat ${s.side}${s.elderly ? " elderly" : ""}`;
+                const cls = `seat ${theme.hasSides ? s.side : "attendee"}${s.elderly ? " elderly" : ""}`;
                 if (s.wheelchair) {
                   return (
                     <g key={i}>
@@ -982,7 +1034,9 @@ export default function FloorPlan({
           ) : (
             <span className="hs-idle">
               {hasMandap
-                ? t("hoverIdleMandap", { y: mandap.cy, cy: H / 2 })
+                ? theme.isWedding
+                  ? t("hoverIdleMandap", { y: mandap.cy, cy: H / 2 })
+                  : `${theme.focal} is at front-centre (y = ${mandap.cy} m, not hall centre ${H / 2} m). Hover or click any table to inspect guests & sightline.`
                 : t("hoverIdle")}
             </span>
           )}
@@ -1026,6 +1080,7 @@ export default function FloorPlan({
 
 export function Legend({ hasMandap = false }) {
   const { t } = useI18n();
+  const { theme } = useTheme();
   return (
     <div className="legend mp-legend">
       <div className="legend-warmth">
@@ -1034,9 +1089,15 @@ export function Legend({ hasMandap = false }) {
         <span className="legend-end">{t("warmer")}</span>
       </div>
       <ul className="legend-keys">
-        {hasMandap && <li><i className="mk-mandap" />{t("legendMandap")}</li>}
-        <li><i className="key-dot groom" />{t("groom")}</li>
-        <li><i className="key-dot bride" />{t("bride")}</li>
+        {hasMandap && <li><i className="mk-mandap" />{theme.isWedding ? t("legendMandap") : theme.focal}</li>}
+        {theme.hasSides ? (
+          <>
+            <li><i className="key-dot groom" />{theme.isWedding ? t("groom") : theme.sideA}</li>
+            <li><i className="key-dot bride" />{theme.isWedding ? t("bride") : theme.sideB}</li>
+          </>
+        ) : (
+          <li><i className="key-dot attendee" />Attendees</li>
+        )}
         <li><i className="key-elder" />{t("lblElderly")}</li>
         <li><i className="key-wc" />{t("lblWheelchair")}</li>
         <li><i className="key-clear" />{t("legendClearance")}</li>
