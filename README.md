@@ -26,6 +26,9 @@ flowchart LR
     U -->|REST / JSON| FURL["AWS Lambda Function URL\n(Auth NONE, CORS in FastAPI)"]
     FURL --> LMB["AWS Lambda Container\n(ECR Image: Python 3.12\nFastAPI + OR-Tools + Mangum)"]
     LMB -->|"GetItem / PutItem\n(7 partitions)"| DDB[("Amazon DynamoDB\nPAY_PER_REQUEST\n+ PITR enabled")]
+    LMB -->|"Converse API\n(AI Floor Plan NLP)"| BRK["Amazon Bedrock\n(Nova Lite / Claude)"]
+    LMB -->|"Presigned URLs &\nEncrypted JSON"| S3[("Amazon S3\nSSE-S3 AES256")]
+    LMB -->|"Reallocation Alerts"| SNS["Amazon SNS\n(Event Alerts Topic)"]
     LMB -->|Structured JSON Logs| CW["Amazon CloudWatch Logs\n(14-day retention)"]
     ECR["Amazon ECR"] -.->|Container Image| LMB
 ```
@@ -35,10 +38,13 @@ flowchart LR
 | :--- | :--- |
 | **AWS Amplify Hosting** | Builds and hosts the Vite/React/Three.js frontend (`amplify.yml`, `frontend/dist`) over global HTTPS CDN. |
 | **AWS Lambda (Container Image)** | Runs the FastAPI + OR-Tools CP-SAT optimisation engine (`backend/Dockerfile`, 3008 MB, 60s timeout, `Mangum` ASGI adapter). |
-| **Amazon ECR** | Stores the versioned backend container image including `app.py`, `registration.py`, `ai_layout.py`, `floorplan_cv.py`, and `solver/engine/`. |
+| **Amazon ECR** | Stores the versioned backend container image including `app.py`, `registration.py`, `ai_layout.py`, `floorplan_cv.py`, `aws_services.py`, and `solver/engine/`. |
 | **Amazon DynamoDB** | Persistent serverless NoSQL storage using a **7-key partitioned schema** (avoids the 400 KB single-item limit) with Point-in-Time Recovery (`template.yaml`). |
+| **Amazon Bedrock** | Natural-language venue layout parsing via Bedrock Runtime `Converse` API (`amazon.nova-lite-v1:0`) feeding the geometric floor plan validator (`backend/aws_services.py`), with automatic deterministic fallback offline. |
+| **Amazon S3** | Private, SSE-S3 encrypted object storage (`EventSeatingAssetsBucket`) for presigned floor plan blueprint uploads (`PNG/JPG/PDF`) and durable custom layout JSON backups. |
+| **Amazon SNS** | Publishes structured seat-reallocation notifications (`ReallocationAlertsTopic`) whenever Late RSVP reallocations are confirmed by the organiser. |
 | **Amazon CloudWatch Logs** | Captures structured JSON application logs (`LOG_LEVEL=INFO`) and unhandled error traces for observability. |
-| **AWS SAM (`template.yaml`)** | Infrastructure-as-Code template defining DynamoDB, least-privilege IAM policy, Lambda container, Function URL, and log retention. |
+| **AWS SAM (`template.yaml`)** | Infrastructure-as-Code template defining DynamoDB, S3, SNS, least-privilege IAM policies (including `bedrock:InvokeModel`), Lambda container, Function URL, and log retention. |
 
 ---
 
@@ -156,6 +162,7 @@ Set `VITE_API_URL` in **AWS Amplify Hosting** to the output `ApiFunctionUrl` (no
 ```text
 ├── backend/
 │   ├── app.py                  # FastAPI API, per-theme isolation, DynamoDB store, CloudWatch logs
+│   ├── aws_services.py         # Amazon Bedrock (Converse), S3 (presigned/layouts) & SNS alerts
 │   ├── ai_layout.py            # Natural-language AI layout generator & geometric validator
 │   ├── floorplan_cv.py         # Computer-vision floor plan image analyzer (tables, stage, doors, stairs, rooms)
 │   ├── registration.py         # 4-theme registration configs, CRUD, CSV import, validation

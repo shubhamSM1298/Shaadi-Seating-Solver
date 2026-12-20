@@ -97,7 +97,10 @@ export function ChangeHistoryList({ history, emptyText = "Approved Late RSVP rea
                 {h.changes?.length || 0} assignment(s) updated · {h.affected_count} existing moved
               </p>
               {h.notified?.length > 0 && (
-                <p className="hc-notified">Notified: {h.notified.slice(0, 4).join(", ")}{h.notified.length > 4 ? ` +${h.notified.length - 4} more` : ""}</p>
+                <p className="hc-notified">
+                  Notified: {h.notified.slice(0, 4).join(", ")}{h.notified.length > 4 ? ` +${h.notified.length - 4} more` : ""}
+                  {h.aws_notification?.delivered ? " · Sent via Amazon SNS" : ""}
+                </p>
               )}
             </li>
           ))}

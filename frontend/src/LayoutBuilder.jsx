@@ -678,6 +678,7 @@ export default function LayoutBuilder({
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [aiValidation, setAiValidation] = useState(null);
+  const [aiEngine, setAiEngine] = useState(null);
   const [aiProposalBackup, setAiProposalBackup] = useState(null);
   const [showPalette, setShowPalette] = useState(true);
   const [showProps, setShowProps] = useState(true);
@@ -1148,6 +1149,7 @@ export default function LayoutBuilder({
       setItems(res.items || []);
       setSelectedIds([]);
       setAiValidation(res.validation || null);
+      setAiEngine(res.ai_engine || null);
       setStatusMsg(res.summary || "AI proposal ready — review and confirm or discard.");
     } catch (err) {
       setStatusMsg(`AI generation failed: ${err.message}`);
@@ -1337,6 +1339,9 @@ export default function LayoutBuilder({
 
       let backendId = null;
       const tablesOnly = items.filter((it) => PALETTE_MAP[it.type]?.category === "table");
+      if (api.awsS3SaveLayout) {
+        api.awsS3SaveLayout(record.name, record).catch(() => null);
+      }
       if (tablesOnly.length > 0 && api.saveLayout) {
         const res = await api
           .saveLayout({
@@ -1945,6 +1950,11 @@ export default function LayoutBuilder({
             )}
             {aiValidation.sightline_score != null && (
               <span>Sightlines: <strong>{aiValidation.sightline_score}/100</strong></span>
+            )}
+            {aiEngine && (
+              <span className="mini-tag" title={aiEngine.model_id || ""}>
+                {aiEngine.engine === "amazon-bedrock" ? `AWS Bedrock (${aiEngine.model_id})` : "Bedrock-Ready NLP"}
+              </span>
             )}
           </div>
           <div style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0 }}>

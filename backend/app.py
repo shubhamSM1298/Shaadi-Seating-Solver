@@ -49,6 +49,7 @@ sys.path.insert(0, str(SOLVER_DIR))
 import repair_rsvp as rr  # noqa: E402
 import seating_solver as ss  # noqa: E402
 import engine as opt_engine  # noqa: E402
+import aws_services  # noqa: E402
 import registration as reg_mod  # noqa: E402
 
 DEFAULT_DATA_DIR = Path(os.environ.get("GB_DATA_DIR") or SOLVER_DIR / "data")
@@ -764,7 +765,41 @@ def health():
         "store": STORE.kind,
         "partitions": list(DynamoStore.PARTITIONS) if STORE.kind == "dynamodb" else ["memory"],
         "strategies": list(opt_engine.STRATEGY_REGISTRY.keys()),
+        "aws_services": aws_services.get_aws_services_status(),
     }
+
+
+class S3UploadUrlIn(BaseModel):
+    filename: str = Field(..., min_length=1, max_length=140)
+    content_type: str = Field("image/png", max_length=80)
+    prefix: str = Field("floorplans", max_length=40)
+
+
+class S3LayoutSaveIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    layout: Dict[str, Any]
+
+
+@app.post("/api/aws/s3/upload-url")
+def aws_s3_upload_url(body: S3UploadUrlIn):
+    """Generate a presigned Amazon S3 PUT URL for floor plan blueprint uploads."""
+    return aws_services.create_presigned_upload(
+        filename=body.filename,
+        content_type=body.content_type,
+        prefix=body.prefix,
+    )
+
+
+@app.post("/api/aws/s3/layouts")
+def aws_s3_save_layout(body: S3LayoutSaveIn):
+    """Persist a custom floor plan JSON into Amazon S3 (SSE-S3 encrypted)."""
+    return aws_services.save_layout_to_s3(body.name, body.layout)
+
+
+@app.get("/api/aws/s3/layouts")
+def aws_s3_list_layouts():
+    """List custom floor plan JSONs stored in Amazon S3."""
+    return aws_services.list_s3_layouts()
 
 
 @app.get("/api/wedding")
@@ -1204,6 +1239,11 @@ def confirm_office_rsvp():
                 "is_late_rsvp": late.get("is_late_rsvp", True),
             },
         )
+        aws_notif = aws_services.publish_reallocation_alert(
+            event_theme="office",
+            summary_text=f"{prop['changes'][0]['guest']} ({prop['category_label']}) confirmed; {prop['affected_count']} seat(s) updated.",
+            affected_guests=prop["changes"],
+        )
         history_entry = {
             "id": prop["proposal_id"],
             "timestamp": _now(),
@@ -1212,11 +1252,13 @@ def confirm_office_rsvp():
             "changes": prop["changes"],
             "affected_count": prop["affected_count"],
             "notified": [c["guest"] for c in prop["changes"]],
+            "aws_notification": aws_notif,
         }
         S.office_change_history.insert(0, history_entry)
         S.office_pending_proposal = None
         payload = wedding_payload()
         payload["confirmed_entry"] = history_entry
+        payload["aws_notification"] = aws_notif
         return payload
 
 
@@ -1647,6 +1689,11 @@ def confirm_concert_rsvp():
                 raise HTTPException(409, "Unpaid ticket cannot receive a confirmed seat. Previous plan preserved.")
 
         S.concert_tickets = proposed
+        aws_notif = aws_services.publish_reallocation_alert(
+            event_theme="concert",
+            summary_text=f"{prop['trigger_guest']} ({prop['category']}) confirmed; {prop['affected_count']} seat(s) updated.",
+            affected_guests=prop["changes"],
+        )
         history_entry = {
             "id": prop["proposal_id"],
             "timestamp": _now(),
@@ -1655,11 +1702,13 @@ def confirm_concert_rsvp():
             "changes": prop["changes"],
             "affected_count": prop["affected_count"],
             "notified": [c["guest"] for c in prop["changes"]],
+            "aws_notification": aws_notif,
         }
         S.concert_change_history.insert(0, history_entry)
         S.concert_pending_proposal = None
         payload = _concert_payload()
         payload["confirmed_entry"] = history_entry
+        payload["aws_notification"] = aws_notif
         return payload
 
 
@@ -2500,6 +2549,8 @@ def generate(body: Optional[GenerateIn] = None):
         S.config = cfg
         S.theme_cleared = False
         S.late_families = []
+        S.reg_families = []
+        S.reg_unit_info = {}
         S.versions = []
         S.default_late_used = False
         S.office_categories = {}

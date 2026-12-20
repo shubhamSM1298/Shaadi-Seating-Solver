@@ -2,7 +2,8 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >
   Event Seating Studio (AWS Winter Hacks 2026) — Serverless multi-event seating
-  optimisation backend (Lambda container + FastAPI + OR-Tools + partitioned DynamoDB).
+  optimisation backend (Lambda container + FastAPI + OR-Tools + partitioned DynamoDB
+  + Amazon Bedrock AI layout parsing + Amazon S3 blueprint storage + Amazon SNS alerts).
 
 Parameters:
   ImageUri:
@@ -15,6 +16,15 @@ Parameters:
   TableName:
     Type: String
     Default: garam-baithak
+  BedrockModelId:
+    Type: String
+    Default: amazon.nova-lite-v1:0
+    Description: Amazon Bedrock foundation model ID for natural-language floor plan parsing
+  BedrockEnabled:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Enable Amazon Bedrock Converse API in AI Floor Plan Builder
 
 Resources:
   SeatingTable:
@@ -30,6 +40,37 @@ Resources:
           KeyType: HASH
       PointInTimeRecoverySpecification:
         PointInTimeRecoveryEnabled: true
+
+  EventSeatingAssetsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [GET, PUT, HEAD]
+            AllowedOrigins: [!Ref AllowedOrigins]
+            AllowedHeaders: ["*"]
+            MaxAge: 3600
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireOldFloorplanUploads
+            Status: Enabled
+            Prefix: floorplans/
+            ExpirationInDays: 90
+
+  ReallocationAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub ${TableName}-reallocation-alerts
+      DisplayName: Event Seating Studio Alerts
 
   ApiLogGroup:
     Type: AWS::Logs::LogGroup
@@ -51,6 +92,10 @@ Resources:
           GB_TABLE: !Ref SeatingTable
           GB_WORK_DIR: /tmp/wedding
           GB_ALLOWED_ORIGINS: !Ref AllowedOrigins
+          S3_ASSETS_BUCKET: !Ref EventSeatingAssetsBucket
+          SNS_TOPIC_ARN: !Ref ReallocationAlertsTopic
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          BEDROCK_ENABLED: !Ref BedrockEnabled
           LOG_LEVEL: INFO
       Policies:
         - Statement:
@@ -62,6 +107,27 @@ Resources:
               - dynamodb:BatchGetItem
               - dynamodb:BatchWriteItem
             Resource: !GetAtt SeatingTable.Arn
+        - Statement:
+            Effect: Allow
+            Action:
+              - s3:PutObject
+              - s3:GetObject
+            Resource: !Sub ${EventSeatingAssetsBucket.Arn}/*
+        - Statement:
+            Effect: Allow
+            Action:
+              - s3:ListBucket
+            Resource: !GetAtt EventSeatingAssetsBucket.Arn
+        - Statement:
+            Effect: Allow
+            Action:
+              - sns:Publish
+            Resource: !Ref ReallocationAlertsTopic
+        - Statement:
+            Effect: Allow
+            Action:
+              - bedrock:InvokeModel
+            Resource: !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}
       FunctionUrlConfig:
         AuthType: NONE
         # CORS is managed by FastAPI middleware to avoid duplicate browser headers.
@@ -73,3 +139,12 @@ Outputs:
   DynamoTableName:
     Description: Partitioned DynamoDB table storing session, concert tickets, and registrations
     Value: !Ref SeatingTable
+  AssetsBucketName:
+    Description: Private encrypted S3 bucket storing floor plan blueprints and custom layouts
+    Value: !Ref EventSeatingAssetsBucket
+  ReallocationTopicArn:
+    Description: Amazon SNS topic ARN for Late RSVP reallocation alerts
+    Value: !Ref ReallocationAlertsTopic
+  BedrockModelId:
+    Description: Configured Amazon Bedrock foundation model for AI Floor Plan Builder
+    Value: !Ref BedrockModelId

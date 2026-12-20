@@ -1,0 +1,11 @@
+Name,Category,Group Name,Group Type,Members,Contact Information,Dietary Preferences,Accessibility Requirements,Seating Preferences,Guests Who Should Not Sit Together,RSVP Status
+Ramesh & Lakshmi Iyer,vip,Chief Guests,VIP,2,9811012001,Vegetarian,Step-Free Access,Head table near stage,,Confirmed
+Dr. Vikramaditya Rao,vip,Honored Speakers,VIP,2,9811012002,Jain Vegetarian,None,Premium front table,,Confirmed
+Desai Family,families,Desai Family,Family,6,9811012003,Vegetarian,High Chair,Keep family together,,Confirmed
+Fernandes Family,families,Fernandes Family,Family,5,9811012004,Non-Vegetarian,None,Near buffet,,Confirmed
+Kulkarni Family,families,Kulkarni Family,Family,4,9811012005,Jain Vegetarian,Wheelchair Space,Wide aisle access,,Confirmed
+Vertex Tech Team,corporate_groups,Vertex Corp,Corporate Group,8,9811012006,Non-Vegetarian,None,Single round table,,Confirmed
+GreenLeaf Founders,corporate_groups,GreenLeaf,Corporate Group,4,9811012007,Vegan,None,Near stage view,,Confirmed
+Anika & Alumni Crew,friends_relatives,IIT Alumni Table,Friends,4,9811012008,Vegetarian,None,,,Confirmed
+Sonia & Cousins,friends_relatives,Cousins Table,Friends,3,9811012009,Non-Vegetarian,None,,,Confirmed
+Prashant & Aditi,individual,Individual Guests,Individual,2,9811012010,Vegetarian,None,,,Confirmed

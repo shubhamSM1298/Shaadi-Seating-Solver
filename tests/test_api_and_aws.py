@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(ROOT / "solver"))
 
 import app as api_app  # noqa: E402
+import aws_services  # noqa: E402
 import registration as reg_mod  # noqa: E402
 
 
@@ -121,10 +122,91 @@ def test_health_and_error_handling():
 
 def test_dockerfile_integrity():
     df = (ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
-    assert "backend/app.py" in df
-    assert "backend/registration.py" in df, "Dockerfile missing registration.py!"
-    assert "solver/" in df
-    print("PASS Dockerfile Integrity (app.py + registration.py + solver/ included)")
+    for required in (
+        "backend/app.py",
+        "backend/registration.py",
+        "backend/floorplan_cv.py",
+        "backend/ai_layout.py",
+        "backend/aws_services.py",
+        "solver/",
+    ):
+        assert required in df, f"Dockerfile missing {required}!"
+    reqs = (ROOT / "backend" / "requirements-lambda.txt").read_text(encoding="utf-8").lower()
+    for pkg in ("fastapi", "ortools", "mangum", "numpy", "pillow", "boto3"):
+        assert pkg in reqs, f"requirements-lambda.txt missing {pkg}!"
+    print("PASS Dockerfile & Lambda Requirements Integrity (all modules + deps included)")
+
+
+def test_aws_bedrock_s3_sns_and_template():
+    # 1. Mocked Amazon Bedrock Converse API
+    class FakeBedrock:
+        def converse(self, **kwargs):
+            return {
+                "output": {
+                    "message": {
+                        "content": [{"text": '{"event_type":"concert","table_count":0,"standalone_chairs":250,"stage_count":1,"exits":2}'}]
+                    }
+                }
+            }
+
+    parsed, meta = aws_services.parse_layout_with_bedrock("0 tables 250 chairs 1 stage", bedrock_client=FakeBedrock())
+    assert parsed["table_count"] == 0 and parsed["standalone_chairs"] == 250
+    assert meta["engine"] == "amazon-bedrock" and meta["fallback"] is False
+
+    # Local fallback when disabled
+    fb_parsed, fb_meta = aws_services.parse_layout_with_bedrock("10 round tables")
+    assert fb_parsed is None and fb_meta["engine"] == "deterministic-nlp"
+
+    # 2. Mocked Amazon S3 presigned URL + layout JSON save + list
+    class FakeS3:
+        def __init__(self):
+            self.objects = {}
+
+        def generate_presigned_url(self, op, Params, ExpiresIn):
+            return f"https://s3.ap-south-1.amazonaws.com/{Params['Bucket']}/{Params['Key']}?op={op}"
+
+        def put_object(self, Bucket, Key, Body, ContentType, ServerSideEncryption):
+            assert ServerSideEncryption == "AES256"
+            self.objects[Key] = Body
+
+        def list_objects_v2(self, Bucket, Prefix, MaxKeys):
+            return {"Contents": [{"Key": k, "Size": len(v), "LastModified": "2026-12-20T00:00:00Z"} for k, v in self.objects.items() if k.startswith(Prefix)]}
+
+    fake_s3 = FakeS3()
+    up = aws_services.create_presigned_upload("grand_ballroom.png", "image/png", s3_client=fake_s3)
+    assert up["provider"] == "amazon-s3" and "upload_url" in up and up["key"].startswith("floorplans/")
+    sv = aws_services.save_layout_to_s3("Demo Hall", {"items": []}, s3_client=fake_s3)
+    assert sv["provider"] == "amazon-s3" and sv["saved_to_s3"] is True
+    ls = aws_services.list_s3_layouts(s3_client=fake_s3)
+    assert ls["provider"] == "amazon-s3" and len(ls["items"]) == 1
+
+    # 3. Mocked Amazon SNS alert publish
+    class FakeSNS:
+        def publish(self, TopicArn, Subject, Message):
+            assert "Event Seating Studio" in Subject
+            return {"MessageId": "sns-msg-123"}
+
+    notif = aws_services.publish_reallocation_alert(
+        "office", "Chairman Rajesh Kapoor seated in Front Row", [{"guest": "Rajesh Kapoor"}], sns_client=FakeSNS()
+    )
+    assert notif["provider"] == "amazon-sns" and notif["delivered"] is True and notif["message_id"] == "sns-msg-123"
+
+    # 4. SAM template.yaml declares DynamoDB, S3, SNS, Bedrock IAM, and CloudWatch
+    tpl = (ROOT / "template.yaml").read_text(encoding="utf-8")
+    for token in (
+        "AWS::DynamoDB::Table",
+        "AWS::S3::Bucket",
+        "AWS::SNS::Topic",
+        "bedrock:InvokeModel",
+        "s3:PutObject",
+        "sns:Publish",
+        "AWS::Logs::LogGroup",
+    ):
+        assert token in tpl, f"template.yaml missing {token}"
+
+    h = api_app.health()
+    assert "aws_services" in h and set(h["aws_services"].keys()) >= {"dynamodb", "bedrock", "s3", "sns", "cloudwatch"}
+    print("PASS AWS Bedrock, S3, SNS & SAM template.yaml Integrity OK")
 
 
 def test_no_hardcoded_aws_secrets():
@@ -140,6 +222,7 @@ def main():
     test_dynamo_legacy_fallback()
     test_health_and_error_handling()
     test_dockerfile_integrity()
+    test_aws_bedrock_s3_sns_and_template()
     test_no_hardcoded_aws_secrets()
     print("\nALL API, AWS & SECURITY TESTS PASSED!")
 

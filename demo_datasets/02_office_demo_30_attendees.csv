@@ -1,0 +1,31 @@
+Name,Category,Designation,Department,Organisation,VIP Status,Customer Category,Email ID,RSVP Status
+Sunita Narayan,md,Managing Director,Executive Office,Apex Corp,true,Board Advisor,md@apexcorp.in,Confirmed
+Vikram Rao,director,Director of Engineering,Engineering,Apex Corp,true,None,vikram.rao@apexcorp.in,Confirmed
+Meera Krishnan,director,Director of Finance,Finance,Apex Corp,true,None,meera.k@apexcorp.in,Confirmed
+Arjun Malhotra,gm,General Manager Ops,Operations,Apex Corp,false,None,arjun.m@apexcorp.in,Confirmed
+Kavya Iyer,gm,General Manager Sales,Sales,Apex Corp,false,None,kavya.iyer@apexcorp.in,Confirmed
+Hon. Ashok Verma,vip_guest,Chief Guest,External,TechIndia Council,true,Board Advisor,ashok@techindia.org,Confirmed
+Dr. Nisha Menon,vip_guest,Keynote Speaker,External,AWS Community,true,Board Advisor,nisha@cloudindia.org,Confirmed
+Rajeev Sen,important_client,Enterprise CTO,External,FinEdge Systems,true,Enterprise Client,rajeev@finedge.com,Confirmed
+Shreya Patel,important_client,VP Procurement,External,Orion Retail,true,Key Account,shreya@orionretail.in,Confirmed
+Siddharth Bose,important_client,Head of Cloud,External,NovaBank,true,Enterprise Client,siddharth@novabank.in,Confirmed
+Rohan Kulkarni,business_partner,Managing Partner,External,CloudScale Ventures,false,Strategic Partner,rohan@cloudscale.vc,Confirmed
+Anjali Deshpande,business_partner,Alliance Lead,External,BharatPay,false,Strategic Partner,anjali@bharatpay.in,Confirmed
+Prakash Hegde,dept_head,Head of Product,Product,Apex Corp,false,None,prakash.h@apexcorp.in,Confirmed
+Deepa Nair,dept_head,Head of HR,Human Resources,Apex Corp,false,None,deepa.n@apexcorp.in,Confirmed
+Kiran Joshi,dept_head,Head of Security,InfoSec,Apex Corp,false,None,kiran.j@apexcorp.in,Confirmed
+Varun Mehta,manager,Engineering Manager,Engineering,Apex Corp,false,None,varun.m@apexcorp.in,Confirmed
+Pooja Sharma,manager,Product Manager,Product,Apex Corp,false,None,pooja.s@apexcorp.in,Confirmed
+Nikhil Verma,manager,Sales Manager,Sales,Apex Corp,false,None,nikhil.v@apexcorp.in,Confirmed
+Sneha Reddy,manager,Operations Manager,Operations,Apex Corp,false,None,sneha.r@apexcorp.in,Confirmed
+Aarav Gupta,employee,Senior Developer,Engineering,Apex Corp,false,None,aarav.g@apexcorp.in,Confirmed
+Diya Kapoor,employee,Cloud Architect,Engineering,Apex Corp,false,None,diya.k@apexcorp.in,Confirmed
+Kabir Singh,employee,Data Scientist,Analytics,Apex Corp,false,None,kabir.s@apexcorp.in,Confirmed
+Isha Chatterjee,employee,UX Designer,Design,Apex Corp,false,None,isha.c@apexcorp.in,Confirmed
+Pranav Bhatt,employee,QA Engineer,Engineering,Apex Corp,false,None,pranav.b@apexcorp.in,Confirmed
+Tanvi Joshi,employee,Business Analyst,Finance,Apex Corp,false,None,tanvi.j@apexcorp.in,Confirmed
+Harshvardhan Rao,employee,DevOps Engineer,Engineering,Apex Corp,false,None,harsh.r@apexcorp.in,Confirmed
+Ramesh Kumar,staff,AV Technician,Facilities,Apex Corp,false,None,ramesh.k@apexcorp.in,Confirmed
+Lakshmi Devi,staff,Event Coordinator,Admin,Apex Corp,false,None,lakshmi.d@apexcorp.in,Confirmed
+Suresh Babu,staff,Hospitality Lead,Facilities,Apex Corp,false,None,suresh.b@apexcorp.in,Confirmed
+Geeta Nair,staff,Registration Desk,Admin,Apex Corp,false,None,geeta.n@apexcorp.in,Confirmed

@@ -535,7 +535,44 @@ def validate_layout_geometry(
 
 
 def generate_ai_layout(prompt: str, requirements: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    spec = parse_layout_prompt(prompt, requirements)
+    merged_req = dict(requirements or {})
+    bedrock_meta: Dict[str, Any] = {"engine": "deterministic-nlp", "bedrock_enabled": False}
+    try:
+        from aws_services import parse_layout_with_bedrock
+
+        b_spec, bedrock_meta = parse_layout_with_bedrock(prompt)
+        if b_spec:
+            key_map = {
+                "event_type": "theme",
+                "table_count": "table_count",
+                "seats_per_table": "seats_per_table",
+                "standalone_chairs": "chair_count",
+                "vip_tables": "vip_table_count",
+                "sofas": "sofa_count",
+                "stage_count": "stage_count",
+                "stage_position": "stage_position",
+                "mandap": "include_mandap",
+                "dance_floor": "include_dance_floor",
+                "buffet": "include_buffet",
+                "reception": "include_reception",
+                "rooms": "room_count",
+                "stairs": "stairs_count",
+                "pillars": "pillar_count",
+                "exits": "emergency_exits",
+                "hall_width_m": "hall_width",
+                "hall_height_m": "hall_height",
+            }
+            for bk, sk in key_map.items():
+                if bk in b_spec and sk not in merged_req:
+                    merged_req[sk] = b_spec[bk]
+            if "table_shape" in b_spec and "table_type" not in merged_req:
+                shape_map = {"table_round": "round_table", "table_rect": "rect_table", "table_square": "square_table"}
+                if b_spec["table_shape"] in shape_map:
+                    merged_req["table_type"] = shape_map[b_spec["table_shape"]]
+    except Exception:
+        pass
+
+    spec = parse_layout_prompt(prompt, merged_req)
     n_tables = spec["table_count"]
     seats = spec["seats_per_table"]
     n_chairs = spec["chair_count"]
@@ -954,4 +991,5 @@ def generate_ai_layout(prompt: str, requirements: Optional[Dict[str, Any]] = Non
         "items": items,
         "validation": validation,
         "summary": summary,
+        "ai_engine": bedrock_meta,
     }
