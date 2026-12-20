@@ -1,4 +1,260 @@
 import React from "react";
+import { LANGUAGES, useI18n } from "./i18n.jsx";
+
+const WP_I18N = {
+  en: {
+    brandTitle: "Event Seating Management System",
+    brandSub: "Intelligent multi-event floor planning & allocation",
+    navHome: "Home",
+    navFeatures: "Features",
+    navAbout: "About",
+    navHelp: "Help",
+    btnBuilder: "Layout Builder",
+    btnOpenStudio: "Open Studio",
+    eyebrow: "Four Dedicated Allocation Engines · Custom Floor Plan Studio",
+    heroTitle: "Design Your Event. Organise Your Guests. Perfect Every Seat.",
+    heroSub: "An intelligent event seating management platform to plan, design and optimise seating arrangements for every occasion.",
+    ctaExplore: "Explore Event Themes",
+    ctaBuild: "Build Your Own Layout",
+    themesKicker: "Event Workspaces",
+    themesTitle: "Choose your event theme",
+    themesSub: "Each theme opens an isolated workspace with its own registration categories, allocation algorithm, dashboard metrics, and floor plan rules.",
+    builderKicker: "Custom Design Studio",
+    builderTitle: "Build Your Own Layout",
+    builderSub: "Create your event floor plan from scratch or import an existing hall layout and customise it.",
+    builderOpen: "Open Layout Builder",
+    builderMandap: "Mandap Hall Layout",
+    builderCourtyard: "Courtyard Hall Layout",
+    weddingTitle: "Wedding",
+    weddingDesc: "Organise families, relatives, friends and VIP guests.",
+    weddingCta: "Explore Wedding",
+    officeTitle: "Office",
+    officeDesc: "Manage corporate hierarchy, VIPs, employees and important customers.",
+    officeCta: "Explore Office",
+    concertTitle: "Concert",
+    concertDesc: "Organise ticket-based seating with Front, Middle and Rear sections.",
+    concertCta: "Explore Concert",
+    banquetTitle: "Banquet",
+    banquetDesc: "Manage dining tables, families, corporate groups and VIP guests.",
+    banquetCta: "Explore Banquet",
+  },
+  hi: {
+    brandTitle: "इवेंट सीटिंग प्रबंधन प्रणाली",
+    brandSub: "स्मार्ट बहु-इवेंट फ्लोर प्लानिंग और आवंटन",
+    navHome: "होम",
+    navFeatures: "विशेषताएँ",
+    navAbout: "हमारे बारे में",
+    navHelp: "सहायता",
+    btnBuilder: "लेआउट बिल्डर",
+    btnOpenStudio: "स्टूडियो खोलें",
+    eyebrow: "चार स्वतंत्र आवंटन इंजन · कस्टम फ्लोर प्लान स्टूडियो",
+    heroTitle: "अपना इवेंट डिज़ाइन करें। मेहमानों को व्यवस्थित करें। हर सीट सही बनाएँ।",
+    heroSub: "हर अवसर के लिए बैठने की व्यवस्था की योजना, डिज़ाइन और अनुकूलन करने वाला स्मार्ट मंच।",
+    ctaExplore: "इवेंट थीम देखें",
+    ctaBuild: "अपना लेआउट बनाएँ",
+    themesKicker: "इवेंट वर्कस्पेस",
+    themesTitle: "अपनी इवेंट थीम चुनें",
+    themesSub: "हर थीम अपनी अलग पंजीकरण श्रेणियों, आवंटन नियम और फ्लोर प्लान के साथ खुलती है।",
+    builderKicker: "कस्टम डिज़ाइन स्टूडियो",
+    builderTitle: "अपना लेआउट बनाएँ",
+    builderSub: "नए सिरे से फ्लोर प्लान बनाएँ या मौजूदा हॉल लेआउट इम्पोर्ट कर कस्टमाइज़ करें।",
+    builderOpen: "लेआउट बिल्डर खोलें",
+    builderMandap: "मंडप हॉल लेआउट",
+    builderCourtyard: "आँगन हॉल लेआउट",
+    weddingTitle: "शादी",
+    weddingDesc: "परिवारों, रिश्तेदारों, दोस्तों और VIP मेहमानों की व्यवस्था करें।",
+    weddingCta: "शादी देखें",
+    officeTitle: "ऑफिस",
+    officeDesc: "कॉर्पोरेट पदानुक्रम, VIP, कर्मचारियों और महत्वपूर्ण ग्राहकों का प्रबंधन करें।",
+    officeCta: "ऑफिस देखें",
+    concertTitle: "कॉन्सर्ट",
+    concertDesc: "आगे, मध्य और पीछे के सेक्शन में टिकट-आधारित सीटिंग व्यवस्थित करें।",
+    concertCta: "कॉन्सर्ट देखें",
+    banquetTitle: "बैंक्वेट",
+    banquetDesc: "डाइनिंग टेबल, परिवार, कॉर्पोरेट समूह और VIP मेहमानों की व्यवस्था करें।",
+    banquetCta: "बैंक्वेट देखें",
+  },
+  kn: {
+    brandTitle: "ಈವೆಂಟ್ ಸೀಟಿಂಗ್ ನಿರ್ವಹಣಾ ವ್ಯವಸ್ಥೆ",
+    brandSub: "ಸ್ಮಾರ್ಟ್ ಬಹು-ಈವೆಂಟ್ ಫ್ಲೋರ್ ಪ್ಲಾನಿಂಗ್ ಮತ್ತು ಹಂಚಿಕೆ",
+    navHome: "ಮುಖಪುಟ",
+    navFeatures: "ವೈಶಿಷ್ಟ್ಯಗಳು",
+    navAbout: "ಕುರಿತು",
+    navHelp: "ಸಹಾಯ",
+    btnBuilder: "ಲೇಔಟ್ ಬಿಲ್ಡರ್",
+    btnOpenStudio: "ಸ್ಟುಡಿಯೋ ತೆರೆಯಿರಿ",
+    eyebrow: "ನಾಲ್ಕು ಸ್ವತಂತ್ರ ಎಂಜಿನ್‌ಗಳು · ಕಸ್ಟಮ್ ಫ್ಲೋರ್ ಪ್ಲಾನ್ ಸ್ಟುಡಿಯೋ",
+    heroTitle: "ನಿಮ್ಮ ಕಾರ್ಯಕ್ರಮವನ್ನು ವಿನ್ಯಾಸಗೊಳಿಸಿ. ಅತಿಥಿಗಳನ್ನು ಸಂಘಟಿಸಿ. ಪ್ರತಿ ಆಸನವನ್ನೂ ಪರಿಪೂರ್ಣಗೊಳಿಸಿ.",
+    heroSub: "ಪ್ರತಿ ಸಂದರ್ಭಕ್ಕೂ ಆಸನ ವ್ಯವಸ್ಥೆಯನ್ನು ಯೋಜಿಸಲು, ವಿನ್ಯಾಸಗೊಳಿಸಲು ಮತ್ತು ಉತ್ತಮಗೊಳಿಸಲು ಸ್ಮಾರ್ಟ್ ವೇದಿಕೆ.",
+    ctaExplore: "ಈವೆಂಟ್ ಥೀಮ್‌ಗಳನ್ನು ನೋಡಿ",
+    ctaBuild: "ನಿಮ್ಮ ಲೇಔಟ್ ರಚಿಸಿ",
+    themesKicker: "ಈವೆಂಟ್ ವರ್ಕ್‌ಸ್ಪೇಸ್",
+    themesTitle: "ನಿಮ್ಮ ಈವೆಂಟ್ ಥೀಮ್ ಆಯ್ಕೆಮಾಡಿ",
+    themesSub: "ಪ್ರತಿ ಥೀಮ್ ತನ್ನದೇ ಆದ ನೋಂದಣಿ ವರ್ಗಗಳು, ನಿಯಮಗಳು ಮತ್ತು ಫ್ಲೋರ್ ಪ್ಲಾನ್‌ನೊಂದಿಗೆ ತೆರೆಯುತ್ತದೆ.",
+    builderKicker: "ಕಸ್ಟಮ್ ಡಿಸೈನ್ ಸ್ಟುಡಿಯೋ",
+    builderTitle: "ನಿಮ್ಮ ಲೇಔಟ್ ರಚಿಸಿ",
+    builderSub: "ಹೊಸ ಫ್ಲೋರ್ ಪ್ಲಾನ್ ರಚಿಸಿ ಅಥವಾ ಹಳೆಯ ಹಾಲ್ ಲೇಔಟ್ ಆಮದು ಮಾಡಿ ಕಸ್ಟಮೈಜ್ ಮಾಡಿ.",
+    builderOpen: "ಲೇಔಟ್ ಬಿಲ್ಡರ್ ತೆರೆಯಿರಿ",
+    builderMandap: "ಮಂಟಪ ಹಾಲ್ ಲೇಔಟ್",
+    builderCourtyard: "ಕೋರ್ಟ್‌ಯಾರ್ಡ್ ಹಾಲ್ ಲೇಔಟ್",
+    weddingTitle: "ಮದುವೆ",
+    weddingDesc: "ಕುಟುಂಬಗಳು, ಸಂಬಂಧಿಕರು, ಸ್ನೇಹಿತರು ಮತ್ತು VIP ಅತಿಥಿಗಳನ್ನು ವ್ಯವಸ್ಥೆಗೊಳಿಸಿ.",
+    weddingCta: "ಮದುವೆ ತೆರೆಯಿರಿ",
+    officeTitle: "ಕಚೇರಿ",
+    officeDesc: "ಕಾರ್ಪೊರೇಟ್ ಶ್ರೇಣಿ, VIP, ಉದ್ಯೋಗಿಗಳು ಮತ್ತು ಮುಖ್ಯ ಗ್ರಾಹಕರನ್ನು ನಿರ್ವಹಿಸಿ.",
+    officeCta: "ಕಚೇರಿ ತೆರೆಯಿರಿ",
+    concertTitle: "ಕಾನ್ಸರ್ಟ್",
+    concertDesc: "ಮುಂದಿನ, ಮಧ್ಯ ಮತ್ತು ಹಿಂದಿನ ವಿಭಾಗಗಳಲ್ಲಿ ಟಿಕೆಟ್ ಆಧಾರಿತ ಸೀಟಿಂಗ್.",
+    concertCta: "ಕಾನ್ಸರ್ಟ್ ತೆರೆಯಿರಿ",
+    banquetTitle: "ಬ್ಯಾಂಕ್ವೆಟ್",
+    banquetDesc: "ಡೈನಿಂಗ್ ಟೇಬಲ್, ಕುಟುಂಬಗಳು, ಕಾರ್ಪೊರೇಟ್ ಗುಂಪುಗಳು ಮತ್ತು VIP ಅತಿಥಿಗಳು.",
+    banquetCta: "ಬ್ಯಾಂಕ್ವೆಟ್ ತೆರೆಯಿರಿ",
+  },
+  te: {
+    brandTitle: "ఈవెంట్ సీటింగ్ నిర్వహణ వ్యవస్థ",
+    brandSub: "స్మార్ట్ మల్టీ-ఈవెంట్ ఫ్లోర్ ప్లానింగ్ & కేటాయింపు",
+    navHome: "హోమ్",
+    navFeatures: "ఫీచర్లు",
+    navAbout: "గురించి",
+    navHelp: "సహాయం",
+    btnBuilder: "లేఅవుట్ బిల్డర్",
+    btnOpenStudio: "స్టూడియో తెరవండి",
+    eyebrow: "నాలుగు స్వతంత్ర ఇంజిన్లు · కస్టమ్ ఫ్లోర్ ప్లాన్ స్టూడియో",
+    heroTitle: "మీ ఈవెంట్‌ను డిజైన్ చేయండి. అతిథులను నిర్వహించండి. ప్రతి సీటును పరిపూర్ణం చేయండి.",
+    heroSub: "ప్రతి సందర్భానికి సీటింగ్ ఏర్పాట్లను ప్లాన్ చేయడానికి, డిజైన్ చేయడానికి మరియు ఆప్టిమైజ్ చేయడానికి స్మార్ట్ ప్లాట్‌ఫారమ్.",
+    ctaExplore: "ఈవెంట్ థీమ్‌లను చూడండి",
+    ctaBuild: "మీ లేఅవుట్ నిర్మించండి",
+    themesKicker: "ఈవెంట్ వర్క్‌స్పేస్",
+    themesTitle: "మీ ఈవెంట్ థీమ్ ఎంచుకోండి",
+    themesSub: "ప్రతి థీమ్ తన స్వంత రిజిస్ట్రేషన్ వర్గాలు, నియమాలు మరియు ఫ్లోర్ ప్లాన్‌తో తెరుచుకుంటుంది.",
+    builderKicker: "కస్టమ్ డిజైన్ స్టూడియో",
+    builderTitle: "మీ లేఅవుట్ నిర్మించండి",
+    builderSub: "మొదటి నుండి ఫ్లోర్ ప్లాన్ రూపొందించండి లేదా ఉన్న హాల్ లేఅవుట్ దిగుమతి చేసుకోండి.",
+    builderOpen: "లేఅవుట్ బిల్డర్ తెరవండి",
+    builderMandap: "మండపం హాల్ లేఅవుట్",
+    builderCourtyard: "కోర్ట్‌యార్డ్ హాల్ లేఅవుట్",
+    weddingTitle: "వివాహం",
+    weddingDesc: "కుటుంబాలు, బంధువులు, స్నేహితులు మరియు VIP అతిథులను నిర్వహించండి.",
+    weddingCta: "వివాహం చూడండి",
+    officeTitle: "ఆఫీస్",
+    officeDesc: "కార్పొరేట్ స్థాయిలు, VIPలు, ఉద్యోగులు మరియు ముఖ్యమైన క్లయింట్లను నిర్వహించండి.",
+    officeCta: "ఆఫీస్ చూడండి",
+    concertTitle: "కాన్సర్ట్",
+    concertDesc: "ఫ్రంట్, మిడిల్ మరియు రియర్ విభాగాలలో టికెట్ ఆధారిత సీటింగ్.",
+    concertCta: "కాన్సర్ట్ చూడండి",
+    banquetTitle: "బాంక్వెట్",
+    banquetDesc: "డైనింగ్ టేబుళ్లు, కుటుంబాలు, కార్పొరేట్ గ్రూపులు మరియు VIP అతిథులు.",
+    banquetCta: "బాంక్వెట్ చూడండి",
+  },
+  ta: {
+    brandTitle: "நிகழ்வு இருக்கை மேலாண்மை அமைப்பு",
+    brandSub: "ஸ்மார்ட் பல-நிகழ்வு திட்டமிடல் & ஒதுக்கீடு",
+    navHome: "முகப்பு",
+    navFeatures: "அம்சங்கள்",
+    navAbout: "பற்றி",
+    navHelp: "உதவி",
+    btnBuilder: "லேஅவுட் பில்டர்",
+    btnOpenStudio: "ஸ்டுடியோ திற",
+    eyebrow: "நான்கு தனித்தனி இயந்திரங்கள் · தனிப்பயன் தரைத் திட்டம்",
+    heroTitle: "நிகழ்வை வடிவமையுங்கள். விருந்தினர்களை ஒழுங்குபடுத்துங்கள். ஒவ்வொரு இருக்கையும் சரியாக்குங்கள்.",
+    heroSub: "ஒவ்வொரு நிகழ்விற்கும் இருக்கை ஏற்பாடுகளைத் திட்டமிடவும் மேம்படுத்தவும் ஒரு நுண்ணறிவு தளம்.",
+    ctaExplore: "நிகழ்வு தீம்களைப் பார்",
+    ctaBuild: "உங்கள் லேஅவுட்டை உருவாக்குங்கள்",
+    themesKicker: "நிகழ்வு பணித்தளம்",
+    themesTitle: "உங்கள் நிகழ்வு தீமைத் தேர்ந்தெடுக்கவும்",
+    themesSub: "ஒவ்வொரு தீமும் அதன் சொந்த வகைகள், விதிகள் மற்றும் தரைத் திட்டத்துடன் திறக்கிறது.",
+    builderKicker: "தனிப்பயன் வடிவமைப்பு ஸ்டுடியோ",
+    builderTitle: "உங்கள் லேஅவுட்டை உருவாக்குங்கள்",
+    builderSub: "புதிய தரைத் திட்டத்தை உருவாக்குங்கள் அல்லது ஏற்கனவே உள்ள மண்டப வரைபடத்தை இறக்குமதி செய்யுங்கள்.",
+    builderOpen: "லேஅவுட் பில்டர் திற",
+    builderMandap: "மண்டபம் ஹால் லேஅவுட்",
+    builderCourtyard: "முற்றம் ஹால் லேஅவுட்",
+    weddingTitle: "திருமணம்",
+    weddingDesc: "குடும்பங்கள், உறவினர்கள், நண்பர்கள் மற்றும் VIP விருந்தினர்கள்.",
+    weddingCta: "திருமணத்தைத் திற",
+    officeTitle: "அலுவலகம்",
+    officeDesc: "நிறுவன படிநிலை, VIPக்கள், ஊழியர்கள் மற்றும் முக்கிய வாடிக்கையாளர்கள்.",
+    officeCta: "அலுவலகத்தைத் திற",
+    concertTitle: "இசை நிகழ்ச்சி",
+    concertDesc: "முன், நடு மற்றும் பின் பிரிவுகளில் டிக்கெட் அடிப்படையிலான இருக்கைகள்.",
+    concertCta: "இசை நிகழ்ச்சியைத் திற",
+    banquetTitle: "விருந்து",
+    banquetDesc: "உணவு மேசைகள், குடும்பங்கள், நிறுவன குழுக்கள் மற்றும் VIPக்கள்.",
+    banquetCta: "விருந்தைத் திற",
+  },
+  mr: {
+    brandTitle: "इव्हेंट सीटिंग व्यवस्थापन प्रणाली",
+    brandSub: "स्मार्ट बहु-इव्हेंट फ्लोअर प्लॅनिंग आणि वाटप",
+    navHome: "मुख्यपृष्ठ",
+    navFeatures: "वैशिष्ट्ये",
+    navAbout: "बद्दल",
+    navHelp: "मदत",
+    btnBuilder: "लेआउट बिल्डर",
+    btnOpenStudio: "स्टुडिओ उघडा",
+    eyebrow: "चार स्वतंत्र इंजिने · कस्टम फ्लोअर प्लॅन स्टुडिओ",
+    heroTitle: "तुमचा इव्हेंट डिझाइन करा. पाहुण्यांचे नियोजन करा. प्रत्येक आसन परिपूर्ण करा.",
+    heroSub: "प्रत्येक प्रसंगासाठी आसनव्यवस्थेचे नियोजन, डिझाइन आणि ऑप्टिमायझेशन करणारे स्मार्ट व्यासपीठ.",
+    ctaExplore: "इव्हेंट थीम पहा",
+    ctaBuild: "तुमचा लेआउट बनवा",
+    themesKicker: "इव्हेंट वर्कस्पेस",
+    themesTitle: "तुमची इव्हेंट थीम निवडा",
+    themesSub: "प्रत्येक थीम स्वतःच्या नोंदणी श्रेणी, नियम आणि फ्लोअर प्लॅनसह उघडते.",
+    builderKicker: "कस्टम डिझाइन स्टुडिओ",
+    builderTitle: "तुमचा लेआउट बनवा",
+    builderSub: "नव्याने फ्लोअर प्लॅन तयार करा किंवा अस्तित्वातील हॉल लेआउट इम्पोर्ट करा.",
+    builderOpen: "लेआउट बिल्डर उघडा",
+    builderMandap: "मंडप हॉल लेआउट",
+    builderCourtyard: "अंगण हॉल लेआउट",
+    weddingTitle: "लग्न",
+    weddingDesc: "कुटुंबे, नातेवाईक, मित्र आणि VIP पाहुण्यांची व्यवस्था करा.",
+    weddingCta: "लग्न पहा",
+    officeTitle: "ऑफिस",
+    officeDesc: "कॉर्पोरेट पदानुक्रम, VIP, कर्मचारी आणि महत्त्वाचे ग्राहक व्यवस्थापित करा.",
+    officeCta: "ऑफिस पहा",
+    concertTitle: "कॉन्सर्ट",
+    concertDesc: "पुढील, मध्य आणि मागील विभागांमध्ये तिकीट-आधारित आसनव्यवस्था.",
+    concertCta: "कॉन्सर्ट पहा",
+    banquetTitle: "बँक्वेट",
+    banquetDesc: "डायनिंग टेबल, कुटुंबे, कॉर्पोरेट गट आणि VIP पाहुणे.",
+    banquetCta: "बँक्वेट पहा",
+  },
+  bn: {
+    brandTitle: "ইভেন্ট সিটিং ম্যানেজমেন্ট সিস্টেম",
+    brandSub: "স্মার্ট মাল্টি-ইভেন্ট ফ্লোর প্ল্যানিং ও বণ্টন",
+    navHome: "হোম",
+    navFeatures: "বৈশিষ্ট্য",
+    navAbout: "সম্পর্কে",
+    navHelp: "সহায়তা",
+    btnBuilder: "লেআউট বিল্ডার",
+    btnOpenStudio: "স্টুডিও খুলুন",
+    eyebrow: "চারটি স্বতন্ত্র ইঞ্জিন · কাস্টম ফ্লোর প্ল্যান স্টুডিও",
+    heroTitle: "আপনার ইভেন্ট ডিজাইন করুন। অতিথিদের সাজান। প্রতিটি আসন নিখুঁত করুন।",
+    heroSub: "প্রতিটি অনুষ্ঠানের আসন বিন্যাস পরিকল্পনা, ডিজাইন ও অপ্টিমাইজ করার বুদ্ধিমান প্ল্যাটফর্ম।",
+    ctaExplore: "ইভেন্ট থিম দেখুন",
+    ctaBuild: "নিজের লেআউট বানান",
+    themesKicker: "ইভেন্ট ওয়ার্কস্পেস",
+    themesTitle: "আপনার ইভেন্ট থিম বেছে নিন",
+    themesSub: "প্রতিটি থিম নিজস্ব রেজিস্ট্রেশন বিভাগ, নিয়ম ও ফ্লোর প্ল্যান নিয়ে খোলে।",
+    builderKicker: "কাস্টম ডিজাইন স্টুডিও",
+    builderTitle: "নিজের লেআউট বানান",
+    builderSub: "শুরু থেকে ফ্লোর প্ল্যান তৈরি করুন বা বিদ্যমান হল লেআউট ইম্পোর্ট করে সাজান।",
+    builderOpen: "লেআউট বিল্ডার খুলুন",
+    builderMandap: "মন্ডপ হল লেআউট",
+    builderCourtyard: "কোর্টইয়ার্ড হল লেআউট",
+    weddingTitle: "বিয়ে",
+    weddingDesc: "পরিবার, আত্মীয়, বন্ধু ও VIP অতিথিদের সাজান।",
+    weddingCta: "বিয়ে দেখুন",
+    officeTitle: "অফিস",
+    officeDesc: "কর্পোরেট পদক্রম, VIP, কর্মচারী ও গুরুত্বপূর্ণ ক্লায়েন্ট ব্যবস্থাপনা।",
+    officeCta: "অফিস দেখুন",
+    concertTitle: "কনসার্ট",
+    concertDesc: "সামনে, মাঝে ও পিছনের বিভাগে টিকিট-ভিত্তিক আসন।",
+    concertCta: "কনসার্ট দেখুন",
+    banquetTitle: "ব্যাংকোয়েট",
+    banquetDesc: "ডাইনিং টেবিল, পরিবার, কর্পোরেট দল ও VIP অতিথিরা।",
+    banquetCta: "ব্যাংকোয়েট দেখুন",
+  },
+};
 
 const THEME_CARDS = [
   {
@@ -210,7 +466,19 @@ function ThemeIllustration({ id }) {
   );
 }
 
-export default function WelcomePage({ onSelectTheme, onOpenBuilder, onOpenRegistration }) {
+export default function WelcomePage({ onSelectTheme, onOpenBuilder }) {
+  const { lang, setLang } = useI18n();
+  const wt = WP_I18N[lang] || WP_I18N.en;
+  const localizedCards = THEME_CARDS.map((card) => {
+    const k = card.id === "corporate" ? "office" : card.id === "festive" ? "banquet" : card.id;
+    return {
+      ...card,
+      title: wt[`${k}Title`] || card.title,
+      description: wt[`${k}Desc`] || card.description,
+      cta: wt[`${k}Cta`] || card.cta,
+    };
+  });
+
   const scrollTo = (id) => {
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -223,24 +491,40 @@ export default function WelcomePage({ onSelectTheme, onOpenBuilder, onOpenRegist
           <button type="button" className="wp-brand" onClick={() => scrollTo("wp-home")}>
             <BrandLogo />
             <span>
-              <strong>Event Seating Management System</strong>
-              <small>Intelligent multi-event floor planning &amp; allocation</small>
+              <strong>{wt.brandTitle}</strong>
+              <small>{wt.brandSub}</small>
             </span>
           </button>
 
           <nav className="wp-nav" aria-label="Primary">
-            <button type="button" onClick={() => scrollTo("wp-home")}>Home</button>
-            <button type="button" onClick={() => scrollTo("wp-features")}>Features</button>
-            <button type="button" onClick={() => scrollTo("wp-about")}>About</button>
-            <button type="button" onClick={() => scrollTo("wp-help")}>Help</button>
+            <button type="button" onClick={() => scrollTo("wp-home")}>{wt.navHome}</button>
+            <button type="button" onClick={() => scrollTo("wp-features")}>{wt.navFeatures}</button>
+            <button type="button" onClick={() => scrollTo("wp-about")}>{wt.navAbout}</button>
+            <button type="button" onClick={() => scrollTo("wp-help")}>{wt.navHelp}</button>
           </nav>
 
           <div className="wp-header-cta">
-            <button type="button" className="btn ghost" onClick={onOpenBuilder}>
-              Layout Builder
+            <label className="lang-picker" title="Language">
+              <svg viewBox="0 0 18 18" className="lang-icon" aria-hidden="true">
+                <circle cx="9" cy="9" r="6.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                <ellipse cx="9" cy="9" rx="3" ry="6.8" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                <line x1="2.4" y1="9" x2="15.6" y2="9" stroke="currentColor" strokeWidth="1.2" />
+              </svg>
+              <select
+                value={lang}
+                onChange={(e) => setLang(e.target.value)}
+                aria-label="Select language"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>{l.native}</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="btn ghost" onClick={() => onOpenBuilder(null)}>
+              {wt.btnBuilder}
             </button>
             <button type="button" className="btn primary" onClick={() => scrollTo("wp-themes")}>
-              Open Studio
+              {wt.btnOpenStudio}
             </button>
           </div>
         </div>
@@ -249,18 +533,15 @@ export default function WelcomePage({ onSelectTheme, onOpenBuilder, onOpenRegist
       <main>
         <section id="wp-home" className="wp-hero">
           <div className="wp-hero-copy">
-            <span className="wp-eyebrow">Four Dedicated Allocation Engines · Custom Floor Plan Studio</span>
-            <h1>Design Your Event. Organise Your Guests. Perfect Every Seat.</h1>
-            <p>
-              An intelligent event seating management platform to plan, design and optimise seating
-              arrangements for every occasion.
-            </p>
+            <span className="wp-eyebrow">{wt.eyebrow}</span>
+            <h1>{wt.heroTitle}</h1>
+            <p>{wt.heroSub}</p>
             <div className="wp-hero-actions">
               <button type="button" className="btn primary wp-cta-lg" onClick={() => scrollTo("wp-themes")}>
-                Explore Event Themes
+                {wt.ctaExplore}
               </button>
-              <button type="button" className="btn ghost wp-cta-lg" onClick={onOpenBuilder}>
-                Build Your Own Layout
+              <button type="button" className="btn ghost wp-cta-lg" onClick={() => onOpenBuilder(null)}>
+                {wt.ctaBuild}
               </button>
             </div>
             <div className="wp-metrics-row">
@@ -300,16 +581,13 @@ export default function WelcomePage({ onSelectTheme, onOpenBuilder, onOpenRegist
 
         <section id="wp-themes" className="wp-section">
           <div className="wp-section-head">
-            <span className="wp-section-kicker">Event Workspaces</span>
-            <h2>Choose your event theme</h2>
-            <p>
-              Each theme opens an isolated workspace with its own registration categories,
-              allocation algorithm, dashboard metrics, and floor plan rules.
-            </p>
+            <span className="wp-section-kicker">{wt.themesKicker}</span>
+            <h2>{wt.themesTitle}</h2>
+            <p>{wt.themesSub}</p>
           </div>
 
           <div className="wp-theme-grid">
-            {THEME_CARDS.map((card) => (
+            {localizedCards.map((card) => (
               <article
                 key={card.id}
                 className="wp-theme-card"
@@ -347,11 +625,9 @@ export default function WelcomePage({ onSelectTheme, onOpenBuilder, onOpenRegist
 
         <section className="wp-section wp-builder-band">
           <div className="wp-builder-copy">
-            <span className="wp-section-kicker">Custom Design Studio</span>
-            <h2>Build Your Own Layout</h2>
-            <p>
-              Create your event floor plan from scratch or import an existing hall layout and customise it.
-            </p>
+            <span className="wp-section-kicker">{wt.builderKicker}</span>
+            <h2>{wt.builderTitle}</h2>
+            <p>{wt.builderSub}</p>
             <div className="wp-builder-pills">
               <span>Round, Rect &amp; Square Tables</span>
               <span>Stage &amp; Mandap</span>
@@ -362,13 +638,13 @@ export default function WelcomePage({ onSelectTheme, onOpenBuilder, onOpenRegist
             </div>
             <div className="wp-hero-actions">
               <button type="button" className="btn primary wp-cta-lg" onClick={() => onOpenBuilder(null)}>
-                Open Layout Builder
+                {wt.builderOpen}
               </button>
               <button type="button" className="btn ghost wp-cta-lg" onClick={() => onOpenBuilder("fixed-mandap")}>
-                Mandap Hall Layout
+                {wt.builderMandap}
               </button>
               <button type="button" className="btn ghost wp-cta-lg" onClick={() => onOpenBuilder("fixed-courtyard")}>
-                Courtyard Hall Layout
+                {wt.builderCourtyard}
               </button>
             </div>
           </div>

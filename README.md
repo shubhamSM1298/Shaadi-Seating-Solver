@@ -85,7 +85,7 @@ Above **12,000 unit-table pairs**, the shared engine automatically switches to *
 
 ## Key Features Implemented
 
-- **Welcome Page & Event Theme Selector** (`WelcomePage.jsx`): Landing page with `Event Seating Management System` header (`Home`, `Features`, `About`, `Help`), hero headline (*"Design Your Event. Organise Your Guests. Perfect Every Seat."*), **Explore Event Themes** / **Build Your Own Layout** CTAs, and 4 interactive theme cards (**Wedding**, **Office**, **Concert**, **Banquet**) with bespoke offline SVG floor plan previews.
+- **Welcome Page & Event Theme Selector** (`WelcomePage.jsx`): Landing page with `Event Seating Management System` header (`Home`, `Features`, `About`, `Help`, and 7-language switcher synced with the workspace), hero headline (*"Design Your Event. Organise Your Guests. Perfect Every Seat."*), **Explore Event Themes** / **Build Your Own Layout** CTAs, and 4 interactive theme cards (**Wedding**, **Office**, **Concert**, **Banquet**) with bespoke offline SVG floor plan previews.
 - **Collapsible Event Workspace Sidebar** (`WorkspaceSidebar.jsx`, `WorkspacePages.jsx`): Persistent, collapsible left navigation keeping the active theme visible across all pages — **Main Navigation** (`Dashboard`, `Floor Plan`), **Guest Management** (`Registration`, `Guest List`, `Seating Allocation`, `Late RSVP / Reallocation`), and **Layout and Settings** (`Layout Builder`, `Event Settings`).
 - **Dedicated 2D + 3D Layout Builder Studio** (`LayoutBuilder.jsx`, `LayoutBuilder3D.jsx`):
   - **21 Design Elements** grouped into *Seating* (Round/Rect/Square tables, Chair, VIP seating, Sofa), *Stage & Zones* (Stage, Mandap, Dining area, Reception desk, Dance floor), *Doors & Structure* (Entrance, Exit, Door, Emergency exit, Pillar, Wall, Partition), and *Annotations* (Custom shape, Text label, Measurement line).
@@ -207,3 +207,20 @@ Both suites executed and passed locally:
 - **Live AWS state requires rebuilding the ECR image:** The local repository includes the fixed `backend/Dockerfile` (`COPY backend/registration.py`) and partitioned DynamoDB store, so pushing to GitHub and rebuilding the Lambda container image in CloudShell is required to update the already-deployed endpoint.
 - **No user authentication yet:** Suitable for hackathon demos and single-organiser workspaces; production multi-tenant deployment should add Amazon Cognito authentication and per-tenant partition prefixes (`tenant#<id>#...`).
 - **Concert 3D mode:** Shows the hall's round-table layout shell, while the interactive row-wise seat map is rendered in **2D**.
+
+---
+
+## Development Contributions & AI Tooling
+
+Built with AI-assisted development support from:
+
+- **Claude (Anthropic)**
+- **Google Antigravity**
+
+---
+
+## Copyright
+
+© 2026 Event Seating Studio. All rights reserved.
+
+Built for the **AWS Winter Hacks Hackathon 2026**. Unauthorized copying, redistribution, or commercial use of this repository's source code, datasets, or designs without permission from the copyright holder is prohibited.
