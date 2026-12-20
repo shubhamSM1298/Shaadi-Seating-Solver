@@ -1,0 +1,1414 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "./api.js";
+import LayoutBuilder3D from "./LayoutBuilder3D.jsx";
+
+const STORAGE_KEY = "ess_builder_layouts_v1";
+const TEMPLATES_KEY = "ess_builder_templates_v1";
+
+const PALETTE_GROUPS = [
+  {
+    group: "Seating",
+    items: [
+      { type: "round_table", label: "Round table", short: "Round", w: 2.2, h: 2.2, capacity: 8, chairs: 8, color: "#fffdf8", stroke: "#c4412a", category: "table" },
+      { type: "rect_table", label: "Rect table", short: "Rect", w: 3.4, h: 1.4, capacity: 8, chairs: 8, color: "#fffdf8", stroke: "#1e4d78", category: "table" },
+      { type: "square_table", label: "Square table", short: "Square", w: 2.0, h: 2.0, capacity: 4, chairs: 4, color: "#fffdf8", stroke: "#1e6b52", category: "table" },
+      { type: "chair", label: "Chair", short: "Chair", w: 0.65, h: 0.65, capacity: 1, chairs: 1, color: "#f2e6d3", stroke: "#5f4f41", category: "seat" },
+      { type: "vip_seating", label: "VIP seating", short: "VIP", w: 3.2, h: 1.6, capacity: 6, chairs: 6, color: "#fdf1d6", stroke: "#b45309", category: "table" },
+      { type: "sofa", label: "Sofa", short: "Sofa", w: 2.4, h: 1.0, capacity: 3, chairs: 3, color: "#f5e6ef", stroke: "#8f3769", category: "seat" },
+    ],
+  },
+  {
+    group: "Stage & Zones",
+    items: [
+      { type: "stage", label: "Stage", short: "Stage", w: 10.0, h: 3.2, color: "#e3ebf3", stroke: "#1e4d78", category: "focal" },
+      { type: "mandap", label: "Mandap", short: "Mandap", w: 4.8, h: 4.4, color: "#fde8c9", stroke: "#b8442f", category: "focal" },
+      { type: "dining_area", label: "Dining area", short: "Dining", w: 7.0, h: 2.4, color: "#e5f4ec", stroke: "#25704c", category: "zone" },
+      { type: "reception_desk", label: "Reception desk", short: "Recep.", w: 3.6, h: 1.1, color: "#e6f0f7", stroke: "#3b6f99", category: "zone" },
+      { type: "dance_floor", label: "Dance floor", short: "Dance", w: 6.0, h: 6.0, color: "#f8edf4", stroke: "#6d2d6e", category: "zone" },
+    ],
+  },
+  {
+    group: "Doors & Structure",
+    items: [
+      { type: "entrance", label: "Entrance", short: "Entry", w: 3.0, h: 0.7, color: "#e5f4ec", stroke: "#25704c", category: "door", doorType: "Main Entrance", accessible: true },
+      { type: "exit", label: "Exit", short: "Exit", w: 2.4, h: 0.7, color: "#e6f0f7", stroke: "#3b6f99", category: "door", doorType: "Standard Exit", accessible: true },
+      { type: "door", label: "Door", short: "Door", w: 1.8, h: 0.55, color: "#f2e6d3", stroke: "#5f4f41", category: "door", doorType: "Single Door", accessible: true },
+      { type: "emergency_exit", label: "Emergency exit", short: "Emerg.", w: 2.4, h: 0.7, color: "#fce9e9", stroke: "#a82828", category: "door", doorType: "Emergency Exit", accessible: true },
+      { type: "pillar", label: "Pillar", short: "Pillar", w: 0.9, h: 0.9, color: "#d5c7b5", stroke: "#5f4f41", category: "structure" },
+      { type: "wall", label: "Wall", short: "Wall", w: 8.0, h: 0.4, color: "#8a7562", stroke: "#271d16", category: "structure" },
+      { type: "partition", label: "Partition", short: "Part.", w: 5.0, h: 0.25, color: "#cfb99d", stroke: "#5f4f41", category: "structure" },
+    ],
+  },
+  {
+    group: "Annotations",
+    items: [
+      { type: "custom_shape", label: "Custom shape", short: "Shape", w: 3.0, h: 2.0, color: "#e2f2f3", stroke: "#18707a", category: "anno" },
+      { type: "text_label", label: "Text label", short: "Text", w: 4.0, h: 1.0, color: "transparent", stroke: "#271d16", category: "anno" },
+      { type: "measurement", label: "Measurement line", short: "Measure", w: 6.0, h: 0.6, color: "transparent", stroke: "#8a7562", category: "anno" },
+    ],
+  },
+];
+
+const FLAT_PALETTE = PALETTE_GROUPS.flatMap((g) => g.items);
+const PALETTE_MAP = Object.fromEntries(FLAT_PALETTE.map((p) => [p.type, p]));
+
+const STARTER_TEMPLATES = [
+  {
+    id: "tpl-wedding-classic",
+    name: "Wedding Front Mandap (Starter)",
+    width: 36,
+    height: 24,
+    items: [
+      { id: "STG1", type: "mandap", label: "MANDAP", x: 18, y: 3.2, w: 6.4, h: 4.0, rotation: 0, color: "#fde8c9", stroke: "#b8442f" },
+      { id: "T1", type: "round_table", label: "T1", x: 7.5, y: 10, w: 2.4, h: 2.4, rotation: 0, capacity: 8, chairs: 8, accessible: true, color: "#fffdf8", stroke: "#c4412a" },
+      { id: "T2", type: "round_table", label: "T2", x: 12.5, y: 10, w: 2.4, h: 2.4, rotation: 0, capacity: 8, chairs: 8, accessible: false, color: "#fffdf8", stroke: "#c4412a" },
+      { id: "T3", type: "round_table", label: "T3", x: 23.5, y: 10, w: 2.4, h: 2.4, rotation: 0, capacity: 8, chairs: 8, accessible: false, color: "#fffdf8", stroke: "#18707a" },
+      { id: "T4", type: "round_table", label: "T4", x: 28.5, y: 10, w: 2.4, h: 2.4, rotation: 0, capacity: 8, chairs: 8, accessible: true, color: "#fffdf8", stroke: "#18707a" },
+      { id: "DIN1", type: "dining_area", label: "Buffet Zone", x: 18, y: 20.5, w: 12, h: 2.2, rotation: 0, color: "#e5f4ec", stroke: "#25704c" },
+      { id: "ENT1", type: "entrance", label: "Main Entrance", x: 18, y: 23.6, w: 3.8, h: 0.7, rotation: 0, doorType: "Main Entrance", accessible: true, color: "#e5f4ec", stroke: "#25704c" },
+      { id: "EX1", type: "emergency_exit", label: "Emergency Exit", x: 35.6, y: 12, w: 2.4, h: 0.7, rotation: 90, doorType: "Emergency Exit", accessible: true, color: "#fce9e9", stroke: "#a82828" },
+    ],
+  },
+  {
+    id: "tpl-office-summit",
+    name: "Office Executive Summit (Starter)",
+    width: 34,
+    height: 22,
+    items: [
+      { id: "STG1", type: "stage", label: "PODIUM / STAGE", x: 17, y: 2.4, w: 12, h: 2.8, rotation: 0, color: "#e3ebf3", stroke: "#1e4d78" },
+      { id: "VIP1", type: "vip_seating", label: "Front VIP", x: 11, y: 7.5, w: 4.5, h: 1.7, rotation: 0, capacity: 6, chairs: 6, accessible: true, color: "#fdf1d6", stroke: "#b45309" },
+      { id: "VIP2", type: "vip_seating", label: "Chairman Row", x: 17, y: 7.5, w: 4.5, h: 1.7, rotation: 0, capacity: 6, chairs: 6, accessible: true, color: "#fdf1d6", stroke: "#b45309" },
+      { id: "VIP3", type: "vip_seating", label: "Exec VIP", x: 23, y: 7.5, w: 4.5, h: 1.7, rotation: 0, capacity: 6, chairs: 6, accessible: true, color: "#fdf1d6", stroke: "#b45309" },
+      { id: "T1", type: "rect_table", label: "T1", x: 9, y: 13, w: 4.2, h: 1.5, rotation: 0, capacity: 8, chairs: 8, accessible: false, color: "#fffdf8", stroke: "#1e4d78" },
+      { id: "T2", type: "rect_table", label: "T2", x: 17, y: 13, w: 4.2, h: 1.5, rotation: 0, capacity: 8, chairs: 8, accessible: false, color: "#fffdf8", stroke: "#1e4d78" },
+      { id: "T3", type: "rect_table", label: "T3", x: 25, y: 13, w: 4.2, h: 1.5, rotation: 0, capacity: 8, chairs: 8, accessible: false, color: "#fffdf8", stroke: "#1e4d78" },
+      { id: "REC1", type: "reception_desk", label: "Check-in", x: 8, y: 20, w: 4.0, h: 1.1, rotation: 0, color: "#e6f0f7", stroke: "#3b6f99" },
+      { id: "ENT1", type: "entrance", label: "Entrance", x: 17, y: 21.6, w: 3.4, h: 0.7, rotation: 0, doorType: "Main Entrance", accessible: true, color: "#e5f4ec", stroke: "#25704c" },
+    ],
+  },
+];
+
+function weddingToBuilderItems(wedding, activeThemeLabel = "Wedding") {
+  if (!wedding?.tables?.length) return STARTER_TEMPLATES[0].items;
+  const isWedding = String(activeThemeLabel).toLowerCase() === "wedding";
+  const W = wedding.hall?.width || 36;
+  const H = wedding.hall?.height || 22;
+  const out = [];
+  if (isWedding && wedding.mandap) {
+    out.push({
+      id: "MANDAP",
+      type: "mandap",
+      label: "MANDAP",
+      x: wedding.mandap.cx ?? W / 2,
+      y: wedding.mandap.cy ?? 3.2,
+      w: wedding.mandap.w ?? 4.8,
+      h: wedding.mandap.h ?? 4.0,
+      rotation: 0,
+      color: "#fde8c9",
+      stroke: "#b8442f",
+    });
+  } else if (wedding.stage) {
+    out.push({
+      id: "STAGE",
+      type: "stage",
+      label: "STAGE",
+      x: (wedding.stage.x ?? 10) + (wedding.stage.w ?? 10) / 2,
+      y: (wedding.stage.y ?? 0.6) + (wedding.stage.h ?? 2.8) / 2,
+      w: wedding.stage.w ?? 10,
+      h: wedding.stage.h ?? 2.8,
+      rotation: 0,
+      color: "#e3ebf3",
+      stroke: "#1e4d78",
+    });
+  }
+  for (const tb of wedding.tables) {
+    out.push({
+      id: tb.id,
+      type: "round_table",
+      label: tb.id,
+      x: Number(tb.x) || W / 2,
+      y: Number(tb.y) || H / 2,
+      w: 2.1,
+      h: 2.1,
+      rotation: 0,
+      capacity: Number(tb.capacity) || 8,
+      chairs: Number(tb.capacity) || 8,
+      accessible: Boolean(tb.accessible),
+      color: "#fffdf8",
+      stroke: tb.accessible ? "#18707a" : "#c4412a",
+    });
+  }
+  for (const d of wedding.doors || []) {
+    out.push({
+      id: d.id || `D_${out.length}`,
+      type: "door",
+      label: d.id || "Door",
+      x: Number(d.x) || W / 2,
+      y: Number(d.y) || H,
+      w: 2.2,
+      h: 0.6,
+      rotation: d.x <= 1 || d.x >= W - 1 ? 90 : 0,
+      doorType: "Hall Door",
+      accessible: true,
+      color: "#f2e6d3",
+      stroke: "#5f4f41",
+    });
+  }
+  return out;
+}
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function round1(v) {
+  return Math.round(v * 10) / 10;
+}
+
+function makeId(type, items) {
+  const meta = PALETTE_MAP[type];
+  const prefix =
+    meta?.category === "table"
+      ? "T"
+      : meta?.category === "focal"
+      ? type === "mandap"
+        ? "M"
+        : "S"
+      : meta?.category === "door"
+      ? "D"
+      : "E";
+  let n = 1;
+  const taken = new Set(items.map((it) => it.id));
+  while (taken.has(`${prefix}${n}`)) n += 1;
+  return `${prefix}${n}`;
+}
+
+function detectOverlaps(items) {
+  const checkable = items.filter((it) => {
+    const cat = PALETTE_MAP[it.type]?.category;
+    return cat === "table" || cat === "focal" || cat === "structure" || cat === "seat";
+  });
+  const overlapping = new Set();
+  for (let i = 0; i < checkable.length; i += 1) {
+    const a = checkable[i];
+    const ax1 = a.x - a.w * 0.44;
+    const ax2 = a.x + a.w * 0.44;
+    const ay1 = a.y - a.h * 0.44;
+    const ay2 = a.y + a.h * 0.44;
+    for (let j = i + 1; j < checkable.length; j += 1) {
+      const b = checkable[j];
+      const bx1 = b.x - b.w * 0.44;
+      const bx2 = b.x + b.w * 0.44;
+      const by1 = b.y - b.h * 0.44;
+      const by2 = b.y + b.h * 0.44;
+      if (ax1 < bx2 && ax2 > bx1 && ay1 < by2 && ay2 > by1) {
+        overlapping.add(a.id);
+        overlapping.add(b.id);
+      }
+    }
+  }
+  return overlapping;
+}
+
+function orientationFromRot(rot = 0) {
+  const r = ((rot % 360) + 360) % 360;
+  if (r >= 45 && r < 135) return "East (90°)";
+  if (r >= 135 && r < 225) return "South (180°)";
+  if (r >= 225 && r < 315) return "West (270°)";
+  return "North (0°)";
+}
+
+function loadSavedTemplates() {
+  try {
+    const raw = localStorage.getItem(TEMPLATES_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export default function LayoutBuilder({
+  initialWedding = null,
+  activeThemeLabel = "Wedding",
+  onBackHome = null,
+  onApplied = null,
+}) {
+  const [layoutName, setLayoutName] = useState(
+    initialWedding ? `${activeThemeLabel} Custom Hall` : "My Custom Floor Plan"
+  );
+  const [hallW, setHallW] = useState(initialWedding?.hall?.width || 36);
+  const [hallH, setHallH] = useState(initialWedding?.hall?.height || 24);
+  const [items, setItems] = useState(() =>
+    initialWedding ? weddingToBuilderItems(initialWedding, activeThemeLabel) : STARTER_TEMPLATES[0].items
+  );
+  const [history, setHistory] = useState([]);
+  const [future, setFuture] = useState([]);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [panTool, setPanTool] = useState(false);
+  const [interactionMode, setInteractionMode] = useState("drag"); // "drag" | "click"
+  const [builderDim, setBuilderDim] = useState("2d"); // "2d" | "3d"
+  const [ghostDrag, setGhostDrag] = useState(null); // { type, label, color, stroke, x, y }
+  const [armedType, setArmedType] = useState(null); // Click-to-place item type in Click mode
+  const [snap, setSnap] = useState(0.5);
+  const [showGrid, setShowGrid] = useState(true);
+  const [bgImg, setBgImg] = useState(null); // { url, name, kind, x, y, w, h, opacity, locked }
+  const [templates, setTemplates] = useState(loadSavedTemplates);
+  const [statusMsg, setStatusMsg] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const svgRef = useRef(null);
+  const fileRef = useRef(null);
+  const dragRef = useRef(null);
+  const scalePx = 22; // base pixels per metre inside viewBox
+
+  const snapVal = useCallback((v) => (snap > 0 ? Math.round(v / snap) * snap : round1(v)), [snap]);
+
+  const commit = useCallback((nextItems) => {
+    setItems((prev) => {
+      setHistory((h) => [...h.slice(-39), prev]);
+      setFuture([]);
+      return typeof nextItems === "function" ? nextItems(prev) : nextItems;
+    });
+  }, []);
+
+  const undo = useCallback(() => {
+    setHistory((h) => {
+      if (h.length === 0) return h;
+      const last = h[h.length - 1];
+      setItems((cur) => {
+        setFuture((f) => [cur, ...f.slice(0, 39)]);
+        return last;
+      });
+      return h.slice(0, -1);
+    });
+  }, []);
+
+  const redo = useCallback(() => {
+    setFuture((f) => {
+      if (f.length === 0) return f;
+      const nxt = f[0];
+      setItems((cur) => {
+        setHistory((h) => [...h.slice(-39), cur]);
+        return nxt;
+      });
+      return f.slice(1);
+    });
+  }, []);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        if (selectedIds.length > 0) {
+          e.preventDefault();
+          const del = new Set(selectedIds);
+          commit((prev) => prev.filter((it) => !del.has(it.id)));
+          setSelectedIds([]);
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+        if (selectedIds.length > 0) {
+          e.preventDefault();
+          duplicateSelected();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedIds, undo, redo, commit]);
+
+  const overlaps = useMemo(() => detectOverlaps(items), [items]);
+  const selectedItems = useMemo(() => items.filter((it) => selectedIds.includes(it.id)), [items, selectedIds]);
+  const primaryItem = selectedItems.length === 1 ? selectedItems[0] : null;
+  const tableCount = useMemo(
+    () => items.filter((it) => PALETTE_MAP[it.type]?.category === "table").length,
+    [items]
+  );
+  const totalSeats = useMemo(
+    () => items.reduce((s, it) => s + (PALETTE_MAP[it.type]?.category === "table" ? Number(it.capacity || 0) : 0), 0),
+    [items]
+  );
+
+  const clientToMetres = useCallback((clientX, clientY) => {
+    const svg = svgRef.current;
+    if (!svg) return { x: hallW / 2, y: hallH / 2 };
+    const rect = svg.getBoundingClientRect();
+    const vbW = hallW * scalePx;
+    const vbH = hallH * scalePx;
+    const px = ((clientX - rect.left) / rect.width) * vbW;
+    const py = ((clientY - rect.top) / rect.height) * vbH;
+    return { x: px / scalePx, y: py / scalePx };
+  }, [hallW, hallH]);
+
+  const addElement = (type, atX = null, atY = null) => {
+    const meta = PALETTE_MAP[type];
+    if (!meta) return;
+    const id = makeId(type, items);
+    const x = snapVal(atX != null ? atX : hallW / 2 + ((items.length % 5) - 2) * 0.8);
+    const y = snapVal(atY != null ? atY : hallH / 2 + ((items.length % 3) - 1) * 0.8);
+    const obj = {
+      id,
+      type,
+      label:
+        meta.category === "table"
+          ? id
+          : type === "measurement"
+          ? `${meta.w.toFixed(1)} m`
+          : meta.label,
+      x: clamp(x, 0.5, hallW - 0.5),
+      y: clamp(y, 0.5, hallH - 0.5),
+      w: meta.w,
+      h: meta.h,
+      rotation: 0,
+      capacity: meta.capacity || 0,
+      chairs: meta.chairs || 0,
+      accessible: Boolean(meta.accessible),
+      doorType: meta.doorType || "Standard Door",
+      color: meta.color,
+      stroke: meta.stroke,
+    };
+    commit((prev) => [...prev, obj]);
+    setSelectedIds([id]);
+  };
+
+  const handleDropOnCanvas = (e) => {
+    e.preventDefault();
+    const type = e.dataTransfer.getData("application/x-ess-element");
+    if (!type) return;
+    const pt = clientToMetres(e.clientX, e.clientY);
+    addElement(type, pt.x, pt.y);
+  };
+
+  const startDragItem = (e, it) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    e.stopPropagation();
+    const isShift = e.shiftKey;
+    let nextSel = selectedIds;
+    if (isShift) {
+      nextSel = selectedIds.includes(it.id)
+        ? selectedIds.filter((x) => x !== it.id)
+        : [...selectedIds, it.id];
+      setSelectedIds(nextSel);
+    } else if (!selectedIds.includes(it.id)) {
+      nextSel = [it.id];
+      setSelectedIds(nextSel);
+    }
+    // In Click mode, clicking selects without dragging objects
+    if (interactionMode === "click" || panTool) return;
+    const pt = clientToMetres(e.clientX, e.clientY);
+    const movingIds = new Set(nextSel);
+    const starts = {};
+    for (const x of items) {
+      if (movingIds.has(x.id)) starts[x.id] = { x: x.x, y: x.y };
+    }
+    dragRef.current = { mode: "move", startPt: pt, starts, snapshot: items, moved: false };
+    attachWindowDrag();
+  };
+
+  const startResizeItem = (e, it) => {
+    e.stopPropagation();
+    const pt = clientToMetres(e.clientX, e.clientY);
+    dragRef.current = { mode: "resize", id: it.id, startPt: pt, startW: it.w, startH: it.h, snapshot: items, moved: false };
+    attachWindowDrag();
+  };
+
+  const startBgDrag = (e) => {
+    if (!bgImg || bgImg.locked || interactionMode === "click" || panTool) return;
+    e.stopPropagation();
+    const pt = clientToMetres(e.clientX, e.clientY);
+    dragRef.current = { mode: "bg", startPt: pt, startX: bgImg.x, startY: bgImg.y };
+    attachWindowDrag();
+  };
+
+  const startPan = (e) => {
+    if (interactionMode === "click" && armedType) {
+      const pt = clientToMetres(e.clientX, e.clientY);
+      addElement(armedType, pt.x, pt.y);
+      setArmedType(null);
+      return;
+    }
+    if (e.button === 1 || panTool || (interactionMode === "drag" && e.button === 0)) {
+      dragRef.current = { mode: "pan", startClient: { x: e.clientX, y: e.clientY }, startPan: { ...pan }, moved: false };
+      attachWindowDrag();
+      return;
+    }
+    setSelectedIds([]);
+  };
+
+  const handlePalettePointerDown = (e, item) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let dragging = false;
+
+    const onMove = (ev) => {
+      if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 6) {
+        dragging = true;
+        setBuilderDim("2d");
+      }
+      if (dragging) {
+        setGhostDrag({
+          type: item.type,
+          label: item.label,
+          color: item.color === "transparent" ? "#fffdf8" : item.color,
+          stroke: item.stroke,
+          x: ev.clientX,
+          y: ev.clientY,
+        });
+      }
+    };
+
+    const onUp = (ev) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      setGhostDrag(null);
+      if (dragging) {
+        const svg = svgRef.current;
+        if (svg) {
+          const rect = svg.getBoundingClientRect();
+          if (ev.clientX >= rect.left && ev.clientX <= rect.right && ev.clientY >= rect.top && ev.clientY <= rect.bottom) {
+            const pt = clientToMetres(ev.clientX, ev.clientY);
+            addElement(item.type, pt.x, pt.y);
+          }
+        }
+      }
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
+  const handlePointerMove = useCallback((e) => {
+    const d = dragRef.current;
+    if (!d) return;
+    if (d.mode === "pan") {
+      const dx = e.clientX - d.startClient.x;
+      const dy = e.clientY - d.startClient.y;
+      if (Math.hypot(dx, dy) > 4) d.moved = true;
+      setPan({ x: d.startPan.x + dx, y: d.startPan.y + dy });
+      return;
+    }
+    const pt = clientToMetres(e.clientX, e.clientY);
+    if (d.mode === "bg") {
+      setBgImg((prev) =>
+        prev
+          ? {
+              ...prev,
+              x: round1(d.startX + (pt.x - d.startPt.x)),
+              y: round1(d.startY + (pt.y - d.startPt.y)),
+            }
+          : prev
+      );
+      return;
+    }
+    if (d.mode === "move") {
+      const dx = pt.x - d.startPt.x;
+      const dy = pt.y - d.startPt.y;
+      if (Math.hypot(dx, dy) > 0.08) d.moved = true;
+      setItems((prev) =>
+        prev.map((it) => {
+          const st = d.starts[it.id];
+          if (!st) return it;
+          return {
+            ...it,
+            x: clamp(snapVal(st.x + dx), 0.3, hallW - 0.3),
+            y: clamp(snapVal(st.y + dy), 0.3, hallH - 0.3),
+          };
+        })
+      );
+    } else if (d.mode === "resize") {
+      const dx = pt.x - d.startPt.x;
+      const dy = pt.y - d.startPt.y;
+      if (Math.hypot(dx, dy) > 0.05) d.moved = true;
+      setItems((prev) =>
+        prev.map((it) => {
+          if (it.id !== d.id) return it;
+          const nw = clamp(snapVal(d.startW + dx * 2), 0.4, hallW);
+          const nh = clamp(snapVal(d.startH + dy * 2), 0.25, hallH);
+          const patch = { w: nw, h: nh };
+          if (it.type === "round_table") {
+            const sq = clamp(snapVal(d.startW + Math.max(dx, dy) * 2), 1.2, 6.0);
+            patch.w = sq;
+            patch.h = sq;
+          } else if (it.type === "measurement") {
+            patch.label = `${nw.toFixed(1)} m`;
+          }
+          return { ...it, ...patch };
+        })
+      );
+    }
+  }, [clientToMetres, hallH, hallW, snapVal]);
+
+  const moveHandlerRef = useRef(null);
+  moveHandlerRef.current = handlePointerMove;
+
+  const endPointer = useCallback(() => {
+    const d = dragRef.current;
+    if (d && d.mode === "pan" && !d.moved) {
+      setSelectedIds([]);
+    } else if (d && d.moved && d.snapshot) {
+      setHistory((h) => [...h.slice(-39), d.snapshot]);
+      setFuture([]);
+    }
+    dragRef.current = null;
+  }, []);
+
+  const attachWindowDrag = useCallback(() => {
+    const onMove = (ev) => moveHandlerRef.current?.(ev);
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      endPointer();
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }, [endPointer]);
+
+  const patchItem = (id, patch) => {
+    commit((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)));
+  };
+
+  const duplicateSelected = () => {
+    if (selectedItems.length === 0) return;
+    const next = [...items];
+    const newIds = [];
+    for (const it of selectedItems) {
+      const id = makeId(it.type, next);
+      const copy = {
+        ...it,
+        id,
+        label: PALETTE_MAP[it.type]?.category === "table" ? id : it.label,
+        x: clamp(round1(it.x + 1.5), 0.5, hallW - 0.5),
+        y: clamp(round1(it.y + 1.5), 0.5, hallH - 0.5),
+      };
+      next.push(copy);
+      newIds.push(id);
+    }
+    commit(next);
+    setSelectedIds(newIds);
+  };
+
+  const deleteSelected = () => {
+    if (selectedIds.length === 0) return;
+    const del = new Set(selectedIds);
+    commit((prev) => prev.filter((it) => !del.has(it.id)));
+    setSelectedIds([]);
+  };
+
+  const alignSelected = (mode) => {
+    if (selectedItems.length < 2) return;
+    const xs = selectedItems.map((i) => i.x);
+    const ys = selectedItems.map((i) => i.y);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), midX = (minX + maxX) / 2;
+    const minY = Math.min(...ys), maxY = Math.max(...ys), midY = (minY + maxY) / 2;
+    const sel = new Set(selectedIds);
+
+    if (mode === "distH" && selectedItems.length >= 3) {
+      const sorted = [...selectedItems].sort((a, b) => a.x - b.x);
+      const step = (sorted[sorted.length - 1].x - sorted[0].x) / (sorted.length - 1);
+      const map = Object.fromEntries(sorted.map((it, idx) => [it.id, round1(sorted[0].x + idx * step)]));
+      commit((prev) => prev.map((it) => (map[it.id] != null ? { ...it, x: map[it.id] } : it)));
+      return;
+    }
+    if (mode === "distV" && selectedItems.length >= 3) {
+      const sorted = [...selectedItems].sort((a, b) => a.y - b.y);
+      const step = (sorted[sorted.length - 1].y - sorted[0].y) / (sorted.length - 1);
+      const map = Object.fromEntries(sorted.map((it, idx) => [it.id, round1(sorted[0].y + idx * step)]));
+      commit((prev) => prev.map((it) => (map[it.id] != null ? { ...it, y: map[it.id] } : it)));
+      return;
+    }
+
+    commit((prev) =>
+      prev.map((it) => {
+        if (!sel.has(it.id)) return it;
+        if (mode === "left") return { ...it, x: minX };
+        if (mode === "center") return { ...it, x: round1(midX) };
+        if (mode === "right") return { ...it, x: maxX };
+        if (mode === "top") return { ...it, y: minY };
+        if (mode === "middle") return { ...it, y: round1(midY) };
+        if (mode === "bottom") return { ...it, y: maxY };
+        return it;
+      })
+    );
+  };
+
+  const handleImportFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    const kind = ext === "pdf" ? "pdf" : "image";
+    const url = URL.createObjectURL(file);
+    setBgImg({
+      url,
+      name: file.name,
+      kind,
+      x: 0,
+      y: 0,
+      w: hallW,
+      h: hallH,
+      opacity: 0.45,
+      locked: false,
+    });
+    setStatusMsg(`Imported "${file.name}" as reference background.`);
+    e.target.value = "";
+  };
+
+  const persistLocal = (list, key = STORAGE_KEY) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(list));
+    } catch {
+      // storage quota optional
+    }
+  };
+
+  const handleSaveLayout = async () => {
+    setSaving(true);
+    try {
+      const record = {
+        id: `custom-${Date.now()}`,
+        name: layoutName.trim() || "Custom Floor Plan",
+        width: hallW,
+        height: hallH,
+        items,
+        savedAt: new Date().toISOString(),
+      };
+      const existing = (() => {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        } catch {
+          return [];
+        }
+      })();
+      persistLocal([record, ...existing].slice(0, 15));
+
+      const tablesOnly = items.filter((it) => PALETTE_MAP[it.type]?.category === "table");
+      if (tablesOnly.length > 0 && api.saveLayout) {
+        await api
+          .saveLayout({
+            name: record.name,
+            hall: "M",
+            tables: tablesOnly.length,
+            seats_per_table: Number(tablesOnly[0]?.capacity || 8),
+            width: Math.round(hallW),
+            height: Math.round(hallH),
+            arrangement: "rows",
+            theme: activeThemeLabel.toLowerCase(),
+          })
+          .catch(() => null);
+      }
+      setStatusMsg(`Saved "${record.name}" (${tableCount} tables, ${totalSeats} seats).`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveTemplate = () => {
+    const name = window.prompt("Template name:", layoutName || "My Template");
+    if (!name) return;
+    const tpl = { id: `tpl-${Date.now()}`, name: name.trim(), width: hallW, height: hallH, items };
+    const next = [tpl, ...templates];
+    setTemplates(next);
+    persistLocal(next, TEMPLATES_KEY);
+    setStatusMsg(`Saved reusable template "${tpl.name}".`);
+  };
+
+  const handleLoadTemplate = (tplId) => {
+    if (!tplId) return;
+    if (tplId === "__active__" && initialWedding) {
+      setHallW(initialWedding.hall?.width || 36);
+      setHallH(initialWedding.hall?.height || 22);
+      commit(weddingToBuilderItems(initialWedding, activeThemeLabel));
+      setSelectedIds([]);
+      setStatusMsg("Loaded active event hall layout.");
+      return;
+    }
+    const all = [...STARTER_TEMPLATES, ...templates];
+    const found = all.find((x) => x.id === tplId);
+    if (!found) return;
+    setLayoutName(found.name);
+    setHallW(found.width);
+    setHallH(found.height);
+    commit(found.items.map((x) => ({ ...x })));
+    setSelectedIds([]);
+    setStatusMsg(`Loaded template "${found.name}".`);
+  };
+
+  const handleApplyToTheme = async () => {
+    const tablesOnly = items.filter((it) => PALETTE_MAP[it.type]?.category === "table");
+    if (tablesOnly.length === 0) {
+      setStatusMsg("Add at least one table before applying to an event theme.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = {
+        width: Math.max(20, Math.min(120, Math.round(hallW))),
+        height: Math.max(14, Math.min(90, Math.round(hallH))),
+        tables: tablesOnly.map((tb, idx) => ({
+          id: /^T\d+$/.test(tb.id) ? tb.id : `T${String(idx + 1).padStart(2, "0")}`,
+          x: round1(clamp(tb.x, 1.2, hallW - 1.2)),
+          y: round1(clamp(tb.y, 1.2, hallH - 1.2)),
+          capacity: Math.max(2, Math.min(16, Number(tb.capacity) || 8)),
+          accessible: Boolean(tb.accessible),
+        })),
+      };
+      await api.saveLayoutGeometry(payload);
+      setStatusMsg(`Applied ${tablesOnly.length} tables to ${activeThemeLabel} workspace!`);
+      onApplied?.(payload);
+    } catch (e) {
+      setStatusMsg(`Could not apply to theme: ${e.message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleExportPNG = () => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const clone = svg.cloneNode(true);
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const serialized = new XMLSerializer().serializeToString(clone);
+    const blob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(hallW * scalePx * 2);
+      canvas.height = Math.round(hallH * scalePx * 2);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fffdf8";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      const a = document.createElement("a");
+      a.download = `${(layoutName || "floor-plan").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+      setStatusMsg("Exported PNG image.");
+    };
+    img.src = url;
+  };
+
+  const handleExportPDF = () => {
+    setStatusMsg("Opening print dialog — choose 'Save as PDF' to export.");
+    setTimeout(() => window.print(), 120);
+  };
+
+  const renderCanvasObject = (it) => {
+    const isSel = selectedIds.includes(it.id);
+    const isBad = overlaps.has(it.id);
+    const w = it.w * scalePx;
+    const h = it.h * scalePx;
+    const cx = it.x * scalePx;
+    const cy = it.y * scalePx;
+    const strokeCol = isBad ? "#a82828" : isSel ? "#1e4d78" : it.stroke || "#5f4f41";
+    const sw = isSel ? 2.6 : isBad ? 2.4 : 1.5;
+
+    const chairCount = Number(it.chairs || it.capacity || 0);
+    const renderChairs = () => {
+      if (it.type === "round_table") {
+        const r = Math.min(w, h) / 2;
+        const n = Math.min(16, Math.max(0, chairCount));
+        return Array.from({ length: n }).map((_, idx) => {
+          const ang = (idx / n) * Math.PI * 2 - Math.PI / 2;
+          return (
+            <circle
+              key={idx}
+              cx={Math.cos(ang) * (r + 6)}
+              cy={Math.sin(ang) * (r + 6)}
+              r={4}
+              fill="#f7efe2"
+              stroke={it.stroke || "#5f4f41"}
+              strokeWidth="1"
+            />
+          );
+        });
+      }
+      if (it.type === "rect_table" || it.type === "vip_seating" || it.type === "square_table") {
+        const n = Math.min(16, Math.max(0, chairCount));
+        const top = Math.ceil(n / 2);
+        const bot = n - top;
+        const els = [];
+        for (let i = 0; i < top; i += 1) {
+          const x = -w / 2 + ((i + 0.5) / Math.max(1, top)) * w;
+          els.push(<circle key={`t${i}`} cx={x} cy={-h / 2 - 6} r={3.6} fill="#f7efe2" stroke={it.stroke} strokeWidth="1" />);
+        }
+        for (let i = 0; i < bot; i += 1) {
+          const x = -w / 2 + ((i + 0.5) / Math.max(1, bot)) * w;
+          els.push(<circle key={`b${i}`} cx={x} cy={h / 2 + 6} r={3.6} fill="#f7efe2" stroke={it.stroke} strokeWidth="1" />);
+        }
+        return els;
+      }
+      return null;
+    };
+
+    return (
+      <g
+        key={it.id}
+        transform={`translate(${cx}, ${cy}) rotate(${it.rotation || 0})`}
+        onPointerDown={(e) => startDragItem(e, it)}
+        style={{ cursor: panTool ? "grab" : interactionMode === "drag" ? "move" : "pointer" }}
+      >
+        {renderChairs()}
+        {it.type === "round_table" ? (
+          <ellipse cx="0" cy="0" rx={w / 2} ry={h / 2} fill={it.color} stroke={strokeCol} strokeWidth={sw} strokeDasharray={isBad ? "4 3" : undefined} />
+        ) : it.type === "pillar" ? (
+          <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="3" fill={it.color} stroke={strokeCol} strokeWidth={sw} />
+        ) : it.type === "measurement" ? (
+          <>
+            <line x1={-w / 2} y1="0" x2={w / 2} y2="0" stroke={strokeCol} strokeWidth="1.8" strokeDasharray="5 3" />
+            <line x1={-w / 2} y1="-6" x2={-w / 2} y2="6" stroke={strokeCol} strokeWidth="1.8" />
+            <line x1={w / 2} y1="-6" x2={w / 2} y2="6" stroke={strokeCol} strokeWidth="1.8" />
+          </>
+        ) : it.type === "text_label" ? (
+          <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="4" fill={isSel ? "rgba(30,77,120,0.08)" : "transparent"} stroke={isSel ? "#1e4d78" : "transparent"} strokeDasharray="4 3" />
+        ) : it.type === "mandap" ? (
+          <>
+            <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="6" fill={it.color} stroke={strokeCol} strokeWidth={sw} />
+            <rect x={-w * 0.32} y={-h * 0.32} width={w * 0.64} height={h * 0.64} rx="4" fill="none" stroke={it.stroke} strokeWidth="1.2" strokeDasharray="4 3" />
+            <circle cx="0" cy="0" r={Math.min(w, h) * 0.14} fill="#c4412a" opacity="0.25" />
+          </>
+        ) : (
+          <rect
+            x={-w / 2}
+            y={-h / 2}
+            width={w}
+            height={h}
+            rx={it.type === "sofa" || it.type === "reception_desk" ? 6 : 3}
+            fill={it.color}
+            stroke={strokeCol}
+            strokeWidth={sw}
+            strokeDasharray={it.type === "partition" || it.type === "dining_area" || isBad ? "5 3" : undefined}
+          />
+        )}
+
+        {/* Label */}
+        {it.type !== "pillar" && it.type !== "wall" && it.type !== "partition" && (
+          <text
+            x="0"
+            y={it.type === "measurement" ? -8 : 1}
+            textAnchor="middle"
+            dominantBaseline="middle"
+            fontSize={it.type === "text_label" ? 13 : 10.5}
+            fontWeight="700"
+            fill={it.type === "wall" ? "#fff" : "#271d16"}
+            style={{ pointerEvents: "none", userSelect: "none" }}
+          >
+            {it.label}
+            {PALETTE_MAP[it.type]?.category === "table" && it.capacity ? ` (${it.capacity})` : ""}
+          </text>
+        )}
+
+        {/* Resize handle for single selected item */}
+        {isSel && (
+          <>
+            <rect x={-w / 2 - 4} y={-h / 2 - 4} width={w + 8} height={h + 8} fill="none" stroke="#1e4d78" strokeWidth="1.2" strokeDasharray="4 3" pointerEvents="none" />
+            <rect
+              x={w / 2 - 5}
+              y={h / 2 - 5}
+              width="10"
+              height="10"
+              rx="2"
+              fill="#1e4d78"
+              stroke="#fff"
+              strokeWidth="1.5"
+              style={{ cursor: "nwse-resize" }}
+              onPointerDown={(e) => startResizeItem(e, it)}
+            />
+          </>
+        )}
+      </g>
+    );
+  };
+
+  const primaryCat = primaryItem ? PALETTE_MAP[primaryItem.type]?.category : null;
+  const vbW = hallW * scalePx;
+  const vbH = hallH * scalePx;
+
+  return (
+    <div className="lb-shell">
+      <header className="lb-topbar">
+        <div className="lb-topbar-left">
+          {onBackHome && (
+            <button type="button" className="btn ghost lb-sm" onClick={onBackHome}>
+              ← Home
+            </button>
+          )}
+          <input
+            type="text"
+            className="lb-name-input"
+            value={layoutName}
+            onChange={(e) => setLayoutName(e.target.value)}
+            aria-label="Layout name"
+          />
+          <span className="lb-meta-chip">{hallW} m × {hallH} m</span>
+          <span className="lb-meta-chip">{tableCount} tables · {totalSeats} seats</span>
+          {overlaps.size > 0 && (
+            <span className="lb-warn-chip">⚠ {overlaps.size} overlapping</span>
+          )}
+        </div>
+
+        <div className="lb-topbar-actions">
+          <select
+            className="dash-sort"
+            defaultValue=""
+            onChange={(e) => {
+              handleLoadTemplate(e.target.value);
+              e.target.value = "";
+            }}
+            aria-label="Load template"
+          >
+            <option value="">Load Template…</option>
+            {initialWedding && <option value="__active__">Active {activeThemeLabel} Hall</option>}
+            {STARTER_TEMPLATES.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+          </select>
+          <button type="button" className="btn ghost lb-sm" onClick={handleSaveTemplate}>Save As Template</button>
+          <button type="button" className="btn ghost lb-sm" onClick={handleSaveLayout} disabled={saving}>Save Layout</button>
+          <button type="button" className="btn primary lb-sm" onClick={handleApplyToTheme} disabled={saving}>
+            Use in {activeThemeLabel}
+          </button>
+          <button type="button" className="btn ghost lb-sm" onClick={handleExportPNG}>PNG</button>
+          <button type="button" className="btn ghost lb-sm" onClick={handleExportPDF}>PDF</button>
+        </div>
+      </header>
+
+      <div className="lb-subbar">
+        <div className="lb-subbar-group">
+          <button type="button" className="chip-btn" disabled={history.length === 0} onClick={undo}>↶ Undo</button>
+          <button type="button" className="chip-btn" disabled={future.length === 0} onClick={redo}>↷ Redo</button>
+          <button type="button" className="chip-btn" disabled={selectedIds.length === 0} onClick={duplicateSelected}>Duplicate</button>
+          <button type="button" className="chip-btn leb-del" disabled={selectedIds.length === 0} onClick={deleteSelected}>Delete</button>
+          <button
+            type="button"
+            className="chip-btn"
+            onClick={() => {
+              if (items.length === 0) return;
+              commit([]);
+              setSelectedIds([]);
+            }}
+          >
+            Clear Canvas
+          </button>
+        </div>
+
+        <div className="lb-subbar-group">
+          <button type="button" className={`chip-btn${selectedIds.length >= 2 ? "" : " muted"}`} disabled={selectedIds.length < 2} onClick={() => alignSelected("left")}>Align L</button>
+          <button type="button" className={`chip-btn${selectedIds.length >= 2 ? "" : " muted"}`} disabled={selectedIds.length < 2} onClick={() => alignSelected("center")}>Center</button>
+          <button type="button" className={`chip-btn${selectedIds.length >= 2 ? "" : " muted"}`} disabled={selectedIds.length < 2} onClick={() => alignSelected("right")}>R</button>
+          <button type="button" className={`chip-btn${selectedIds.length >= 2 ? "" : " muted"}`} disabled={selectedIds.length < 2} onClick={() => alignSelected("top")}>T</button>
+          <button type="button" className={`chip-btn${selectedIds.length >= 2 ? "" : " muted"}`} disabled={selectedIds.length < 2} onClick={() => alignSelected("middle")}>Mid</button>
+          <button type="button" className={`chip-btn${selectedIds.length >= 2 ? "" : " muted"}`} disabled={selectedIds.length < 2} onClick={() => alignSelected("bottom")}>B</button>
+          <button type="button" className="chip-btn" disabled={selectedIds.length < 3} onClick={() => alignSelected("distH")}>Dist H</button>
+          <button type="button" className="chip-btn" disabled={selectedIds.length < 3} onClick={() => alignSelected("distV")}>Dist V</button>
+        </div>
+
+        <div className="lb-subbar-group">
+          <button type="button" className={`chip-btn${panTool ? " active" : ""}`} onClick={() => setPanTool((v) => !v)}>
+            {panTool ? "Pan ON" : "Pan"}
+          </button>
+          <button type="button" className="chip-btn" onClick={() => setZoom((z) => clamp(round1(z - 0.15), 0.4, 2.6))}>−</button>
+          <span className="lb-zoom-lbl">{Math.round(zoom * 100)}%</span>
+          <button type="button" className="chip-btn" onClick={() => setZoom((z) => clamp(round1(z + 0.15), 0.4, 2.6))}>+</button>
+          <button type="button" className="chip-btn" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}>Fit</button>
+          <button type="button" className="chip-btn" onClick={() => fileRef.current?.click()}>Import Floor Plan</button>
+          <input ref={fileRef} type="file" accept=".png,.jpg,.jpeg,.svg,.pdf" hidden onChange={handleImportFile} />
+        </div>
+      </div>
+
+      {statusMsg && (
+        <div className="lb-status-toast">
+          <span>{statusMsg}</span>
+          <button type="button" className="chip-btn" onClick={() => setStatusMsg(null)}>Dismiss</button>
+        </div>
+      )}
+
+      <div className="lb-workspace">
+        {/* Left Element Palette */}
+        <aside className="lb-palette" aria-label="Design elements">
+          <p className="lb-panel-hint">
+            {interactionMode === "drag"
+              ? "Drag any element onto the canvas (or click to add)"
+              : armedType
+              ? `Click on the canvas to place ${PALETTE_MAP[armedType]?.label}`
+              : "Click an element to add or arm placement"}
+          </p>
+          {PALETTE_GROUPS.map((g) => (
+            <div key={g.group} className="lb-pal-group">
+              <h4>{g.group}</h4>
+              <div className="lb-pal-grid">
+                {g.items.map((item) => (
+                  <button
+                    key={item.type}
+                    type="button"
+                    className={`lb-pal-item${armedType === item.type ? " armed" : ""}`}
+                    onPointerDown={(e) => handlePalettePointerDown(e, item)}
+                    onClick={() => {
+                      if (interactionMode === "click") {
+                        setBuilderDim("2d");
+                        setArmedType((cur) => (cur === item.type ? null : item.type));
+                      } else {
+                        setBuilderDim("2d");
+                        addElement(item.type);
+                      }
+                    }}
+                    title={interactionMode === "drag" ? `Drag or click to add ${item.label}` : `Click canvas to place ${item.label}`}
+                  >
+                    <span className="lb-pal-swatch" style={{ background: item.color === "transparent" ? "#fff" : item.color, borderColor: item.stroke }} />
+                    <span>{item.short}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </aside>
+
+        {/* Interactive Canvas Region (2D SVG or 3D Three.js + Bottom-Center Floating Dock) */}
+        <main className="lb-canvas-region">
+          {builderDim === "3d" ? (
+            <LayoutBuilder3D
+              items={items}
+              hallW={hallW}
+              hallH={hallH}
+              selectedIds={selectedIds}
+              overlaps={overlaps}
+              onSelectItem={(id) => setSelectedIds(id ? [id] : [])}
+            />
+          ) : (
+            <div
+              className="lb-canvas-wrap"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={handleDropOnCanvas}
+              onWheel={(e) => {
+                if (e.ctrlKey || e.metaKey) {
+                  e.preventDefault();
+                  setZoom((z) => clamp(round1(z + (e.deltaY < 0 ? 0.1 : -0.1)), 0.4, 2.6));
+                }
+              }}
+            >
+              <div
+                className="lb-canvas-stage"
+                style={{
+                  transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                  transformOrigin: "center center",
+                }}
+              >
+                <svg
+                  ref={svgRef}
+                  className="lb-svg"
+                  viewBox={`0 0 ${vbW} ${vbH}`}
+                  width={vbW}
+                  height={vbH}
+                  onPointerDown={startPan}
+                  style={{
+                    cursor: armedType
+                      ? "crosshair"
+                      : panTool || interactionMode === "drag"
+                      ? "grab"
+                      : "default",
+                    touchAction: "none",
+                  }}
+                >
+              <defs>
+                <pattern id="lbGridMinor" width={scalePx} height={scalePx} patternUnits="userSpaceOnUse">
+                  <path d={`M ${scalePx} 0 L 0 0 0 ${scalePx}`} fill="none" stroke="#e4d6c2" strokeWidth="0.6" />
+                </pattern>
+                <pattern id="lbGridMajor" width={scalePx * 5} height={scalePx * 5} patternUnits="userSpaceOnUse">
+                  <rect width={scalePx * 5} height={scalePx * 5} fill="url(#lbGridMinor)" />
+                  <path d={`M ${scalePx * 5} 0 L 0 0 0 ${scalePx * 5}`} fill="none" stroke="#cdbba2" strokeWidth="1" />
+                </pattern>
+              </defs>
+
+              <rect width={vbW} height={vbH} fill="#fffdf8" stroke="#8a7562" strokeWidth="2.5" />
+              {showGrid && <rect width={vbW} height={vbH} fill="url(#lbGridMajor)" pointerEvents="none" />}
+
+              {/* Imported Reference Background */}
+              {bgImg && bgImg.kind === "image" && (
+                <image
+                  href={bgImg.url}
+                  x={bgImg.x * scalePx}
+                  y={bgImg.y * scalePx}
+                  width={bgImg.w * scalePx}
+                  height={bgImg.h * scalePx}
+                  opacity={bgImg.opacity}
+                  preserveAspectRatio="none"
+                  style={{ cursor: bgImg.locked ? "default" : "move" }}
+                  onPointerDown={startBgDrag}
+                />
+              )}
+              {bgImg && bgImg.kind === "pdf" && (
+                <foreignObject
+                  x={bgImg.x * scalePx}
+                  y={bgImg.y * scalePx}
+                  width={bgImg.w * scalePx}
+                  height={bgImg.h * scalePx}
+                  style={{ opacity: bgImg.opacity, pointerEvents: bgImg.locked ? "none" : "auto" }}
+                >
+                  <embed src={bgImg.url} type="application/pdf" style={{ width: "100%", height: "100%", border: 0 }} />
+                </foreignObject>
+              )}
+
+              {/* Metre Ruler Ticks */}
+              {Array.from({ length: Math.floor(hallW / 5) + 1 }).map((_, i) => {
+                const mx = i * 5;
+                return (
+                  <text key={`rx${mx}`} x={mx * scalePx + 4} y={13} fontSize="9.5" fill="#8a7562" fontWeight="600" pointerEvents="none">
+                    {mx}m
+                  </text>
+                );
+              })}
+              {Array.from({ length: Math.floor(hallH / 5) + 1 }).map((_, i) => {
+                const my = i * 5;
+                if (my === 0) return null;
+                return (
+                  <text key={`ry${my}`} x={4} y={my * scalePx + 11} fontSize="9.5" fill="#8a7562" fontWeight="600" pointerEvents="none">
+                    {my}m
+                  </text>
+                );
+              })}
+
+              {/* Render Zones first, then everything else */}
+              {items.filter((it) => PALETTE_MAP[it.type]?.category === "zone").map(renderCanvasObject)}
+              {items.filter((it) => PALETTE_MAP[it.type]?.category !== "zone").map(renderCanvasObject)}
+                </svg>
+              </div>
+            </div>
+          )}
+
+          {/* Bottom-Center Floating Dock: Drag / Click & 2D / 3D */}
+          <div className="lb-bottom-dock" role="toolbar" aria-label="Canvas mode and view">
+            <div className="lb-dock-seg" role="group" aria-label="Interaction mode">
+              <button
+                type="button"
+                className={interactionMode === "drag" ? "active" : ""}
+                aria-pressed={interactionMode === "drag"}
+                onClick={() => {
+                  setInteractionMode("drag");
+                  setArmedType(null);
+                  setPanTool(false);
+                }}
+                title="Drag mode — grab & drag objects or pan canvas"
+              >
+                <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M10 2v16M2 10h16M10 2l-2.5 2.5M10 2l2.5 2.5M10 18l-2.5-2.5M10 18l2.5-2.5M2 10l2.5-2.5M2 10l2.5 2.5M18 10l-2.5-2.5M18 10l-2.5 2.5" />
+                </svg>
+                <span>Drag</span>
+              </button>
+              <button
+                type="button"
+                className={interactionMode === "click" ? "active" : ""}
+                aria-pressed={interactionMode === "click"}
+                onClick={() => {
+                  setInteractionMode("click");
+                  setPanTool(false);
+                }}
+                title="Click mode — select objects or click canvas to place"
+              >
+                <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 3l11 6.5-4.7 1.4L9.2 16 5 3z" />
+                </svg>
+                <span>Click</span>
+              </button>
+            </div>
+
+            <span className="lb-dock-sep" aria-hidden="true" />
+
+            <div className="lb-dock-seg" role="group" aria-label="2D or 3D view">
+              <button
+                type="button"
+                className={builderDim === "2d" ? "active" : ""}
+                aria-pressed={builderDim === "2d"}
+                onClick={() => setBuilderDim("2d")}
+              >
+                2D
+              </button>
+              <button
+                type="button"
+                className={builderDim === "3d" ? "active" : ""}
+                aria-pressed={builderDim === "3d"}
+                onClick={() => setBuilderDim("3d")}
+              >
+                3D
+              </button>
+            </div>
+          </div>
+
+          {ghostDrag && (
+            <div
+              className="lb-ghost-drag"
+              style={{
+                left: ghostDrag.x + 14,
+                top: ghostDrag.y + 14,
+                background: ghostDrag.color,
+                borderColor: ghostDrag.stroke,
+              }}
+            >
+              + {ghostDrag.label}
+            </div>
+          )}
+        </main>
+
+        {/* Right Properties Panel */}
+        <aside className="lb-props" aria-label="Object properties">
+          <h3>{primaryItem ? `${PALETTE_MAP[primaryItem.type]?.label || "Object"} Properties` : selectedIds.length > 1 ? `${selectedIds.length} objects selected` : "Hall & Canvas"}</h3>
+
+          {!primaryItem && selectedIds.length === 0 && (
+            <div className="lb-prop-form">
+              <div className="lb-prop-row">
+                <label>Hall Width (m)<input type="number" min="15" max="120" value={hallW} onChange={(e) => setHallW(clamp(Number(e.target.value) || 20, 15, 120))} /></label>
+                <label>Hall Height (m)<input type="number" min="12" max="90" value={hallH} onChange={(e) => setHallH(clamp(Number(e.target.value) || 16, 12, 90))} /></label>
+              </div>
+              <label>Snap to Grid
+                <select value={snap} onChange={(e) => setSnap(Number(e.target.value))}>
+                  <option value={0}>Off (Free)</option>
+                  <option value={0.25}>0.25 m</option>
+                  <option value={0.5}>0.5 m</option>
+                  <option value={1}>1.0 m</option>
+                </select>
+              </label>
+              <label className="leb-check">
+                <input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} /> Show grid &amp; scale
+              </label>
+
+              <hr className="lb-hr" />
+              <h4>Reference Floor Plan</h4>
+              {bgImg ? (
+                <>
+                  <p className="lb-bg-name">{bgImg.name} ({bgImg.kind.toUpperCase()})</p>
+                  <label>Opacity ({Math.round(bgImg.opacity * 100)}%)
+                    <input type="range" min="0.1" max="1" step="0.05" value={bgImg.opacity} onChange={(e) => setBgImg((b) => ({ ...b, opacity: Number(e.target.value) }))} />
+                  </label>
+                  <div className="lb-prop-row">
+                    <label>X (m)<input type="number" step="0.5" value={bgImg.x} onChange={(e) => setBgImg((b) => ({ ...b, x: Number(e.target.value) || 0 }))} /></label>
+                    <label>Y (m)<input type="number" step="0.5" value={bgImg.y} onChange={(e) => setBgImg((b) => ({ ...b, y: Number(e.target.value) || 0 }))} /></label>
+                  </div>
+                  <div className="lb-prop-row">
+                    <label>Width (m)<input type="number" min="5" value={bgImg.w} onChange={(e) => setBgImg((b) => ({ ...b, w: Math.max(5, Number(e.target.value) || 10) }))} /></label>
+                    <label>Height (m)<input type="number" min="5" value={bgImg.h} onChange={(e) => setBgImg((b) => ({ ...b, h: Math.max(5, Number(e.target.value) || 10) }))} /></label>
+                  </div>
+                  <label className="leb-check">
+                    <input type="checkbox" checked={bgImg.locked} onChange={(e) => setBgImg((b) => ({ ...b, locked: e.target.checked }))} /> Lock background layer
+                  </label>
+                  <button type="button" className="chip-btn leb-del" onClick={() => setBgImg(null)}>Remove Background</button>
+                </>
+              ) : (
+                <button type="button" className="btn ghost lb-sm" onClick={() => fileRef.current?.click()}>
+                  Upload PNG / JPG / SVG / PDF
+                </button>
+              )}
+              <p className="lb-panel-hint">Shift+click multiple objects to align or distribute. Press Ctrl+Z to undo or Delete to remove.</p>
+            </div>
+          )}
+
+          {selectedIds.length > 1 && (
+            <div className="lb-prop-form">
+              <p className="lb-panel-hint">Use the toolbar above to align, distribute, duplicate, or delete all selected elements together.</p>
+              <button type="button" className="chip-btn" onClick={duplicateSelected}>Duplicate {selectedIds.length} items</button>
+              <button type="button" className="chip-btn leb-del" onClick={deleteSelected}>Delete {selectedIds.length} items</button>
+            </div>
+          )}
+
+          {primaryItem && (
+            <div className="lb-prop-form">
+              {primaryCat === "table" && (
+                <>
+                  <label>Table ID<input type="text" value={primaryItem.id} onChange={(e) => {
+                    const nextId = e.target.value.trim() || primaryItem.id;
+                    patchItem(primaryItem.id, { id: nextId, label: nextId });
+                    setSelectedIds([nextId]);
+                  }} /></label>
+                  <label>Table Shape
+                    <select value={primaryItem.type} onChange={(e) => patchItem(primaryItem.id, { type: e.target.value })}>
+                      <option value="round_table">Round table</option>
+                      <option value="rect_table">Rectangular table</option>
+                      <option value="square_table">Square table</option>
+                      <option value="vip_seating">VIP seating</option>
+                    </select>
+                  </label>
+                  <div className="lb-prop-row">
+                    <label>Chairs<input type="number" min="0" max="16" value={primaryItem.chairs ?? primaryItem.capacity ?? 8} onChange={(e) => patchItem(primaryItem.id, { chairs: clamp(Number(e.target.value) || 0, 0, 16) })} /></label>
+                    <label>Capacity<input type="number" min="1" max="24" value={primaryItem.capacity ?? 8} onChange={(e) => patchItem(primaryItem.id, { capacity: clamp(Number(e.target.value) || 1, 1, 24) })} /></label>
+                  </div>
+                  <label className="leb-check">
+                    <input type="checkbox" checked={Boolean(primaryItem.accessible)} onChange={(e) => patchItem(primaryItem.id, { accessible: e.target.checked })} /> Wheelchair accessible
+                  </label>
+                </>
+              )}
+
+              {primaryCat === "focal" && (
+                <>
+                  <label>{primaryItem.type === "mandap" ? "Mandap Name" : "Stage Name"}
+                    <input type="text" value={primaryItem.label} onChange={(e) => patchItem(primaryItem.id, { label: e.target.value })} />
+                  </label>
+                  <label>Orientation: <strong>{orientationFromRot(primaryItem.rotation)}</strong>
+                    <div className="lb-orient-row">
+                      {[[0, "N"], [90, "E"], [180, "S"], [270, "W"]].map(([deg, lbl]) => (
+                        <button key={deg} type="button" className={`chip-btn${(primaryItem.rotation || 0) === deg ? " active" : ""}`} onClick={() => patchItem(primaryItem.id, { rotation: deg })}>{lbl}</button>
+                      ))}
+                    </div>
+                  </label>
+                </>
+              )}
+
+              {primaryCat === "door" && (
+                <>
+                  <label>Door Type
+                    <select value={primaryItem.doorType || "Standard Door"} onChange={(e) => patchItem(primaryItem.id, { doorType: e.target.value, label: e.target.value })}>
+                      <option>Main Entrance</option>
+                      <option>Standard Exit</option>
+                      <option>Emergency Exit</option>
+                      <option>Service Door</option>
+                      <option>Hall Door</option>
+                    </select>
+                  </label>
+                  <label className="leb-check">
+                    <input type="checkbox" checked={Boolean(primaryItem.accessible)} onChange={(e) => patchItem(primaryItem.id, { accessible: e.target.checked })} /> Wheelchair accessible route
+                  </label>
+                </>
+              )}
+
+              {primaryCat !== "table" && primaryCat !== "focal" && primaryCat !== "door" && (
+                <label>Label<input type="text" value={primaryItem.label} onChange={(e) => patchItem(primaryItem.id, { label: e.target.value })} /></label>
+              )}
+
+              <div className="lb-prop-row">
+                <label>Position X (m)<input type="number" step="0.5" value={primaryItem.x} onChange={(e) => patchItem(primaryItem.id, { x: clamp(Number(e.target.value) || 0, 0.3, hallW - 0.3) })} /></label>
+                <label>Position Y (m)<input type="number" step="0.5" value={primaryItem.y} onChange={(e) => patchItem(primaryItem.id, { y: clamp(Number(e.target.value) || 0, 0.3, hallH - 0.3) })} /></label>
+              </div>
+              <div className="lb-prop-row">
+                <label>Width (m)<input type="number" step="0.25" min="0.25" value={primaryItem.w} onChange={(e) => patchItem(primaryItem.id, { w: clamp(Number(e.target.value) || 0.5, 0.25, hallW) })} /></label>
+                <label>Height (m)<input type="number" step="0.25" min="0.25" value={primaryItem.h} onChange={(e) => patchItem(primaryItem.id, { h: clamp(Number(e.target.value) || 0.5, 0.25, hallH) })} /></label>
+              </div>
+              <label>Rotation ({primaryItem.rotation || 0}°)
+                <input type="range" min="0" max="355" step="5" value={primaryItem.rotation || 0} onChange={(e) => patchItem(primaryItem.id, { rotation: Number(e.target.value) })} />
+              </label>
+              <div className="lb-prop-row">
+                <label>Fill Color<input type="color" value={primaryItem.color === "transparent" ? "#ffffff" : primaryItem.color} onChange={(e) => patchItem(primaryItem.id, { color: e.target.value })} /></label>
+                <label>Border Color<input type="color" value={primaryItem.stroke || "#5f4f41"} onChange={(e) => patchItem(primaryItem.id, { stroke: e.target.value })} /></label>
+              </div>
+              <div className="lb-prop-actions">
+                <button type="button" className="chip-btn" onClick={duplicateSelected}>Duplicate</button>
+                <button type="button" className="chip-btn leb-del" onClick={deleteSelected}>Delete</button>
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

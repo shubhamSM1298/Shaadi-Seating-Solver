@@ -1,0 +1,75 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Event Seating Studio (AWS Winter Hacks 2026) — Serverless multi-event seating
+  optimisation backend (Lambda container + FastAPI + OR-Tools + partitioned DynamoDB).
+
+Parameters:
+  ImageUri:
+    Type: String
+    Description: ECR container image URI (e.g. ACCOUNT.dkr.ecr.ap-south-1.amazonaws.com/garam-baithak-api:latest)
+  AllowedOrigins:
+    Type: String
+    Default: "*"
+    Description: Comma-separated CORS origins (set to your Amplify URL in production)
+  TableName:
+    Type: String
+    Default: garam-baithak
+
+Resources:
+  SeatingTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Ref TableName
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${TableName}-api
+      RetentionInDays: 14
+
+  SeatingApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${TableName}-api
+      PackageType: Image
+      ImageUri: !Ref ImageUri
+      Architectures: [x86_64]
+      MemorySize: 3008
+      Timeout: 60
+      Environment:
+        Variables:
+          GB_TABLE: !Ref SeatingTable
+          GB_WORK_DIR: /tmp/wedding
+          GB_ALLOWED_ORIGINS: !Ref AllowedOrigins
+          LOG_LEVEL: INFO
+      Policies:
+        - Statement:
+            Effect: Allow
+            Action:
+              - dynamodb:GetItem
+              - dynamodb:PutItem
+              - dynamodb:DeleteItem
+              - dynamodb:BatchGetItem
+              - dynamodb:BatchWriteItem
+            Resource: !GetAtt SeatingTable.Arn
+      FunctionUrlConfig:
+        AuthType: NONE
+        # CORS is managed by FastAPI middleware to avoid duplicate browser headers.
+
+Outputs:
+  ApiFunctionUrl:
+    Description: Public HTTPS Function URL for VITE_API_URL in AWS Amplify
+    Value: !GetAtt SeatingApiFunctionUrl.FunctionUrl
+  DynamoTableName:
+    Description: Partitioned DynamoDB table storing session, concert tickets, and registrations
+    Value: !Ref SeatingTable

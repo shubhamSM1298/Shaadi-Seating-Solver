@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { warmthColor, textOn, warmthLabel, GRADIENT } from "./color.js";
-import { tableNum } from "./derive.js";
+import {
+  tableNum,
+  getConcertTableTiers,
+  CONCERT_TIER_STYLE,
+  getOfficePrestigeMap,
+  getOfficeSectionMap,
+  OFFICE_SECTION_META,
+  officePrestigeColor,
+  officePrestigeText,
+} from "./derive.js";
 import { useI18n } from "./i18n.jsx";
 import { useTheme } from "./themes.jsx";
 
@@ -9,7 +18,7 @@ const TABLE_R = 0.84;
 
 // Place each chair/seat slot. In Mandap Hall, seats orient along a crescent
 // facing the front-centre mandap so no guest sits with their back to the ceremony.
-function seatSlots(units, capacity, table, mandap) {
+function seatSlots(units, capacity, table, mandap, reserveClearance = true) {
   const slots = [];
   for (const u of units) {
     for (const m of u.members) {
@@ -20,7 +29,7 @@ function seatSlots(units, capacity, table, mandap) {
         wheelchair: m.wheelchair,
         name: m.name,
       });
-      if (m.wheelchair) {
+      if (reserveClearance && m.wheelchair) {
         slots.push({ kind: "clear" }, { kind: "clear" });
       }
     }
@@ -307,6 +316,10 @@ export default function FloorPlan({
   focusPairId,
   showRoutes = true,
   showSightlines = false,
+  editMode = false,
+  draftTables = null,
+  draftDims = null,
+  onMoveTable = null,
 }) {
   const { t } = useI18n();
   const { theme } = useTheme();
@@ -314,9 +327,12 @@ export default function FloorPlan({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
+  const [dragTableId, setDragTableId] = useState(null);
   const dragRef = useRef(null);
+  const dragTblRef = useRef(null);
   const movedRef = useRef(false);
   const viewportRef = useRef(null);
+  const svgRef = useRef(null);
 
   const MIN_ZOOM = 0.75;
   const MAX_ZOOM = 3;
@@ -324,7 +340,7 @@ export default function FloorPlan({
 
   const {
     hall,
-    tables,
+    tables: baseTables,
     heaters,
     doors,
     open_sides: openSides,
@@ -339,9 +355,69 @@ export default function FloorPlan({
     washroom,
   } = wedding;
 
-  const W = hall.width;
-  const H = hall.height;
+  const tables = editMode && draftTables ? draftTables : baseTables;
+  const W = editMode && draftDims?.width ? draftDims.width : hall.width;
+  const H = editMode && draftDims?.height ? draftDims.height : hall.height;
   const hasMandap = Boolean(mandap && stage);
+  const isConcert = theme.id === "concert";
+  const isOffice = theme.id === "corporate";
+  const concertTiers = useMemo(
+    () => (isConcert ? getConcertTableTiers(tables, wedding.current?.table_tiers) : {}),
+    [isConcert, tables, wedding.current?.table_tiers]
+  );
+  const officePrestige = useMemo(
+    () => (isOffice ? getOfficePrestigeMap(tables, wedding.current?.table_prestige) : {}),
+    [isOffice, tables, wedding.current?.table_prestige]
+  );
+  const officeSections = useMemo(
+    () => (isOffice ? getOfficeSectionMap(tables, wedding.current?.table_sections) : {}),
+    [isOffice, tables, wedding.current?.table_sections]
+  );
+  const officeRoles = wedding.current?.office_roles ?? {};
+  const officeLateIds = useMemo(
+    () => new Set(wedding.current?.office_late_ids ?? wedding.office_late_ids ?? []),
+    [wedding.current?.office_late_ids, wedding.office_late_ids]
+  );
+  const concertUnitTiers = wedding.current?.concert_tiers ?? {};
+
+  // Compute clean horizontal zone bands for Office's 4 corporate priority sections
+  const officeBands = useMemo(() => {
+    if (!isOffice || !tables.length) return [];
+    const keys = ["Front Row", "Second Row", "Middle Section", "Rear Section"];
+    const bySec = Object.fromEntries(keys.map((k) => [k, []]));
+    for (const tb of tables) {
+      const s = officeSections[tb.id] || "Rear Section";
+      bySec[s]?.push(tb.y);
+    }
+    return keys
+      .filter((k) => bySec[k].length > 0)
+      .map((k) => {
+        const minY = Math.min(...bySec[k]) - 1.55;
+        const maxY = Math.max(...bySec[k]) + 1.55;
+        return {
+          key: k,
+          y: Math.max(stage ? stage.y + stage.h + 0.3 : 0.4, minY),
+          h: Math.max(2.4, maxY - minY),
+          ...OFFICE_SECTION_META[k],
+        };
+      });
+  }, [isOffice, tables, officeSections, stage]);
+
+  // Compute clean horizontal zone band boundaries for Concert's 3 payment sections
+  const concertBands = useMemo(() => {
+    if (!isConcert || !tables.length) return [];
+    const byTier = { high: [], medium: [], low: [] };
+    for (const tb of tables) {
+      byTier[concertTiers[tb.id] || "low"].push(tb.y);
+    }
+    return ["high", "medium", "low"]
+      .filter((k) => byTier[k].length > 0)
+      .map((k) => {
+        const minY = Math.min(...byTier[k]) - 1.75;
+        const maxY = Math.max(...byTier[k]) + 1.75;
+        return { tier: k, y: Math.max(stage ? stage.y + stage.h + 0.35 : 0.4, minY), h: Math.max(2.6, maxY - minY), ...CONCERT_TIER_STYLE[k] };
+      });
+  }, [isConcert, tables, concertTiers, stage]);
 
   const byId = useMemo(() => new Map(tables.map((t) => [t.id, t])), [tables]);
   const searchSet = useMemo(() => new Set(searchMatches ?? []), [searchMatches]);
@@ -357,6 +433,26 @@ export default function FloorPlan({
   const isHighlighted = (t) => {
     const st = tableStats.get(t.id);
     if (searchSet.size > 0) return searchSet.has(t.id);
+    if (isConcert) {
+      const tr = concertTiers[t.id];
+      if (lens === "tier_high") return tr === "high";
+      if (lens === "tier_medium") return tr === "medium";
+      if (lens === "tier_low") return tr === "low";
+      return true;
+    }
+    if (isOffice) {
+      const unitsHere = tableUnits.get(t.id) ?? [];
+      const sec = officeSections[t.id];
+      if (lens === "front") return sec === "Front Row";
+      if (lens === "second") return sec === "Second Row";
+      if (lens === "middle") return sec === "Middle Section";
+      if (lens === "rear") return sec === "Rear Section";
+      if (lens === "exec") return unitsHere.some((u) => (officeRoles[u.id]?.rank ?? 0) >= 4);
+      if (lens === "vip") return unitsHere.some((u) => (officeRoles[u.id]?.rank ?? 0) >= 4);
+      if (lens === "late") return unitsHere.some((u) => officeLateIds.has(u.id));
+      if (lens === "open") return (st?.free ?? t.capacity) > 0;
+      return true;
+    }
     if (lens === "elderly") return st?.elderly > 0;
     if (lens === "wheelchair") return t.accessible || st?.wheelchair > 0;
     if (lens === "conflicts") return conflictTables.has(t.id);
@@ -367,6 +463,7 @@ export default function FloorPlan({
   const hasFilter = searchSet.size > 0 || (lens && lens !== "all" && lens !== "warmth");
 
   const visiblePairs = useMemo(() => {
+    if (isOffice || isConcert) return [];
     const activeTable = hoveredId || selected;
     return conflictPairs.filter((p) => {
       if (!p.tableA || !p.tableB || p.tableA === p.tableB) return false;
@@ -425,14 +522,48 @@ export default function FloorPlan({
   const vx = baseX + (baseW - vw) / 2 + pan.x;
   const vy = baseY + (baseH - vh) / 2 + pan.y;
 
+  const clientToSvg = (clientX, clientY) => {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return null;
+    const p = pt.matrixTransform(ctm.inverse());
+    return { x: p.x, y: p.y };
+  };
+
   const handlePointerDown = (e) => {
+    if (editMode) return;
     if (zoom <= 1 || e.button !== 0) return;
     dragRef.current = { clientX: e.clientX, clientY: e.clientY, startPan: pan };
     movedRef.current = false;
     setDragging(true);
   };
 
+  const handleTablePointerDown = (e, tbl) => {
+    if (!editMode || e.button !== 0) return;
+    e.stopPropagation();
+    const p = clientToSvg(e.clientX, e.clientY);
+    if (!p) return;
+    dragTblRef.current = { id: tbl.id, dx: tbl.x - p.x, dy: tbl.y - p.y };
+    setDragTableId(tbl.id);
+    onSelect(tbl.id);
+    movedRef.current = false;
+    viewportRef.current?.setPointerCapture?.(e.pointerId);
+  };
+
   const handlePointerMove = (e) => {
+    if (dragTblRef.current && editMode && onMoveTable) {
+      const p = clientToSvg(e.clientX, e.clientY);
+      if (!p) return;
+      movedRef.current = true;
+      const nx = Math.max(1.2, Math.min(W - 1.2, Math.round((p.x + dragTblRef.current.dx) * 10) / 10));
+      const ny = Math.max(1.2, Math.min(H - 1.2, Math.round((p.y + dragTblRef.current.dy) * 10) / 10));
+      onMoveTable(dragTblRef.current.id, nx, ny);
+      return;
+    }
     if (!dragRef.current || !viewportRef.current) return;
     const dxPx = e.clientX - dragRef.current.clientX;
     const dyPx = e.clientY - dragRef.current.clientY;
@@ -452,6 +583,8 @@ export default function FloorPlan({
   };
 
   const handlePointerUp = () => {
+    dragTblRef.current = null;
+    setDragTableId(null);
     dragRef.current = null;
     setDragging(false);
   };
@@ -479,7 +612,8 @@ export default function FloorPlan({
         }}
       >
         <svg
-          className="floor"
+          ref={svgRef}
+          className={`floor${editMode ? " is-editing" : ""}`}
           viewBox={`${vx} ${vy} ${vw} ${vh}`}
           role="group"
           aria-label={`${hall.name} floor plan`}
@@ -536,10 +670,64 @@ export default function FloorPlan({
         <rect x="0" y="0" width={W} height={H} rx="0.2" fill="url(#draft-grid)" />
 
         <g clipPath="url(#hall-clip)">
-          {/* Soft radial warmth glow from real heater coordinates */}
-          {heaters.map((h) => (
-            <circle key={`wash-${h.id}`} cx={h.x} cy={h.y} r={hasMandap ? 8.2 : 9.2} fill="url(#heat-wash)" className="heat-wash" />
-          ))}
+          {/* Soft radial warmth glow ONLY when NOT in Concert mode (zero heating in concert) */}
+          {!isConcert &&
+            !isOffice &&
+            heaters.map((h) => (
+              <circle key={`wash-${h.id}`} cx={h.x} cy={h.y} r={hasMandap ? 8.2 : 9.2} fill="url(#heat-wash)" className="heat-wash" />
+            ))}
+
+          {/* Office Corporate Priority Section Bands (Front Row -> Second Row -> Middle -> Rear) */}
+          {isOffice &&
+            officeBands.map((b) => (
+              <g key={`oband-${b.key}`} pointerEvents="none">
+                <rect x="0.6" y={b.y} width={W - 1.2} height={b.h} rx="0.4" fill={b.band} stroke={b.border} strokeWidth="0.06" strokeDasharray="0.4 0.3" strokeOpacity="0.45" />
+                <text
+                  x="1.15"
+                  y={b.y + b.h / 2}
+                  transform={`rotate(-90 1.15 ${b.y + b.h / 2})`}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  style={{
+                    fontSize: "0.39px",
+                    fontWeight: 700,
+                    fill: b.bg,
+                    letterSpacing: "0.08em",
+                    paintOrder: "stroke",
+                    stroke: "#fbfdff",
+                    strokeWidth: 0.28,
+                  }}
+                >
+                  {b.label.toUpperCase()}
+                </text>
+              </g>
+            ))}
+
+          {/* Concert Payment-Tier Section Bands (Section 1 High/VIP, Section 2 Medium, Section 3 Low) */}
+          {isConcert &&
+            concertBands.map((b) => (
+              <g key={`band-${b.tier}`} pointerEvents="none">
+                <rect x="0.6" y={b.y} width={W - 1.2} height={b.h} rx="0.4" fill={b.band} stroke={b.border} strokeWidth="0.06" strokeDasharray="0.4 0.3" strokeOpacity="0.45" />
+                <text
+                  x="1.15"
+                  y={b.y + b.h / 2}
+                  transform={`rotate(-90 1.15 ${b.y + b.h / 2})`}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  style={{
+                    fontSize: "0.42px",
+                    fontWeight: 700,
+                    fill: b.bg,
+                    letterSpacing: "0.08em",
+                    paintOrder: "stroke",
+                    stroke: "#fffcff",
+                    strokeWidth: 0.3,
+                  }}
+                >
+                  {b.section.toUpperCase()} · {b.label.toUpperCase()}
+                </text>
+              </g>
+            ))}
 
           {/* Mandap Hall Walkways */}
           {hasMandap &&
@@ -768,10 +956,14 @@ export default function FloorPlan({
                 <rect key={i} x={b.x + 0.4 + i * (stW + 0.4)} y={b.y + 0.28} width={stW} height="0.46" rx="0.08" className="mp-chafing" />
               ))}
               <text x={b.x + b.w / 2} y={b.y + 1.1} className="mp-buffet-title" textAnchor="middle" dominantBaseline="central">
-                {b.id === "B1" ? t("buffet1") : b.id === "B2" ? t("buffet2") : b.label}
+                {isOffice
+                  ? b.id === "B1" ? "Executive Dining" : "Refreshments & Tea"
+                  : b.id === "B1" ? t("buffet1") : b.id === "B2" ? t("buffet2") : b.label}
               </text>
               <text x={b.x + b.w / 2} y={b.y + 1.56} className="mp-buffet-sub" textAnchor="middle" dominantBaseline="central">
-                {b.id === "B1" ? t("buffet1Sub") : b.id === "B2" ? t("buffet2Sub") : b.sub}
+                {isOffice
+                  ? b.id === "B1" ? "Corporate catering counter" : "Coffee, tea & snacks"
+                  : b.id === "B1" ? t("buffet1Sub") : b.id === "B2" ? t("buffet2Sub") : b.sub}
               </text>
             </g>
           );
@@ -798,9 +990,9 @@ export default function FloorPlan({
         {/* Round Dining Tables & Seated Guests / Chairs */}
         {tables.map((t) => {
           const units = tableUnits.get(t.id) ?? [];
-          const slots = seatSlots(units, t.capacity, t, mandap);
+          const slots = seatSlots(units, t.capacity, t, mandap, !isConcert && !isOffice);
           const st = tableStats.get(t.id);
-          const used = st?.used ?? 0;
+          const used = isConcert || isOffice ? st?.guests ?? 0 : st?.used ?? 0;
           const isSelected = selected === t.id;
           const isHovered = hoveredId === t.id;
           const lit = isHighlighted(t) || isSelected || isHovered || movedTables.has(t.id) || newTable === t.id;
@@ -808,20 +1000,39 @@ export default function FloorPlan({
           const isBroken = brokenTables.has(t.id);
           const hasConflict = conflictTables.has(t.id);
           const angleToMandap = mandap ? Math.atan2(mandap.cy - t.y, mandap.cx - t.x) : null;
+          const cTier = isConcert ? concertTiers[t.id] || "low" : null;
+          const cStyle = cTier ? CONCERT_TIER_STYLE[cTier] : null;
+          const oPrest = isOffice ? officePrestige[t.id] ?? 50 : null;
+          const discFill = isConcert
+            ? cStyle.bg
+            : isOffice
+            ? officePrestigeColor(oPrest)
+            : warmthColor(t.warmth);
+          const discInk = isConcert
+            ? cStyle.fg
+            : isOffice
+            ? officePrestigeText(oPrest)
+            : textOn(t.warmth);
+          const hasChairmanHere = isOffice && units.some((u) => officeRoles[u.id]?.title === "chairman");
 
-          const label = `Table ${tableNum(t.id)}, warmth ${Math.round(t.warmth)} (${warmthLabel(t.warmth)}), ${used} of ${t.capacity} seats used${t.accessible ? ", wheelchair accessible" : ""}`;
+          const label = isConcert
+            ? `Table ${tableNum(t.id)}, ${cStyle.section} (${cStyle.label}), ${used} of ${t.capacity} seats`
+            : isOffice
+            ? `Table ${tableNum(t.id)}, prestige ${Math.round(oPrest)}, ${used} of ${t.capacity} seats`
+            : `Table ${tableNum(t.id)}, warmth ${Math.round(t.warmth)} (${warmthLabel(t.warmth)}), ${used} of ${t.capacity} seats used${t.accessible ? ", wheelchair accessible" : ""}`;
 
           return (
             <g
               key={t.id}
-              className={`tbl${dimmed ? " dimmed" : ""}${isSelected ? " is-selected" : ""}`}
+              className={`tbl${dimmed ? " dimmed" : ""}${isSelected ? " is-selected" : ""}${editMode ? " is-draggable" : ""}${dragTableId === t.id ? " is-being-dragged" : ""}`}
               tabIndex={0}
               role="button"
               aria-label={label}
               aria-pressed={isSelected}
+              onPointerDown={(e) => handleTablePointerDown(e, t)}
               onClick={() => {
                 if (movedRef.current) return;
-                onSelect(isSelected ? null : t.id);
+                onSelect(isSelected && !editMode ? null : t.id);
               }}
               onMouseEnter={() => setHoveredId(t.id)}
               onMouseLeave={() => setHoveredId((prev) => (prev === t.id ? null : prev))}
@@ -841,43 +1052,49 @@ export default function FloorPlan({
               {newTable === t.id && <circle cx={t.x} cy={t.y} r="1.64" className="ring-new" />}
               {t.accessible && <circle cx={t.x} cy={t.y} r={TABLE_R + 0.14} className="ring-access" />}
               {isSelected && <circle cx={t.x} cy={t.y} r={TABLE_R + 0.25} className="ring-selected" />}
+              {editMode && dragTableId === t.id && (
+                <text x={t.x} y={t.y - 1.55} textAnchor="middle" style={{ fontSize: "0.42px", fontWeight: 700, fill: "#7a4708", paintOrder: "stroke", stroke: "#fff", strokeWidth: 0.25 }}>
+                  ({t.x.toFixed(1)}m, {t.y.toFixed(1)}m)
+                </text>
+              )}
 
+              {hasChairmanHere && <circle cx={t.x} cy={t.y} r={TABLE_R + 0.34} fill="none" stroke="#d4961d" strokeWidth="0.13" />}
               <circle
                 cx={t.x}
                 cy={t.y}
                 r={TABLE_R}
-                fill={warmthColor(t.warmth)}
+                fill={discFill}
                 filter={isSelected || isHovered ? "url(#disc-shadow)" : undefined}
                 className={`table-disc${isSelected ? " selected" : ""}`}
               />
 
-              {/* Subtle orientation dot pointing toward the front-centre mandap */}
+              {/* Subtle orientation dot pointing toward the front-centre stage/mandap */}
               {angleToMandap !== null && (
                 <circle
                   cx={t.x + Math.cos(angleToMandap) * (TABLE_R - 0.15)}
                   cy={t.y + Math.sin(angleToMandap) * (TABLE_R - 0.15)}
                   r="0.085"
-                  fill={textOn(t.warmth)}
+                  fill={discInk}
                   opacity="0.72"
                   pointerEvents="none"
                 />
               )}
 
-              {lens === "warmth" ? (
+              {lens === "warmth" && !isConcert && !isOffice ? (
                 <>
-                  <text x={t.x} y={t.y - 0.04} className="table-no" fill={textOn(t.warmth)} textAnchor="middle">
+                  <text x={t.x} y={t.y - 0.04} className="table-no" fill={discInk} textAnchor="middle">
                     {Math.round(t.warmth)}
                   </text>
-                  <text x={t.x} y={t.y + 0.4} className="table-count" fill={textOn(t.warmth)} textAnchor="middle">
+                  <text x={t.x} y={t.y + 0.4} className="table-count" fill={discInk} textAnchor="middle">
                     T{tableNum(t.id)}
                   </text>
                 </>
               ) : (
                 <>
-                  <text x={t.x} y={t.y - 0.05} className="table-no" fill={textOn(t.warmth)} textAnchor="middle">
+                  <text x={t.x} y={t.y - 0.05} className="table-no" fill={discInk} textAnchor="middle">
                     {tableNum(t.id)}
                   </text>
-                  <text x={t.x} y={t.y + 0.4} className="table-count" fill={textOn(t.warmth)} textAnchor="middle">
+                  <text x={t.x} y={t.y + 0.4} className="table-count" fill={discInk} textAnchor="middle">
                     {used}/{t.capacity}
                   </text>
                 </>
@@ -891,8 +1108,8 @@ export default function FloorPlan({
                 if (s.kind === "clear") {
                   return <circle key={i} cx={s.cx} cy={s.cy} r="0.15" className="seat-clear" />;
                 }
-                const cls = `seat ${theme.hasSides ? s.side : "attendee"}${s.elderly ? " elderly" : ""}`;
-                if (s.wheelchair) {
+                const cls = `seat ${theme.hasSides ? s.side : "attendee"}${!isConcert && !isOffice && s.elderly ? " elderly" : ""}`;
+                if (s.wheelchair && !isConcert) {
                   return (
                     <g key={i}>
                       <rect x={s.cx - 0.18} y={s.cy - 0.18} width="0.36" height="0.36" rx="0.08" className={cls} />
@@ -902,14 +1119,14 @@ export default function FloorPlan({
                 }
                 return (
                   <g key={i}>
-                    {s.elderly && <circle cx={s.cx} cy={s.cy} r="0.245" className="seat-elder-halo" />}
+                    {!isConcert && !isOffice && s.elderly && <circle cx={s.cx} cy={s.cy} r="0.245" className="seat-elder-halo" />}
                     <circle cx={s.cx} cy={s.cy} r="0.17" className={cls} />
                   </g>
                 );
               })}
 
-              {/* Broken rule vs satisfied keep-apart marker */}
-              {isBroken ? (
+              {/* Broken rule vs satisfied keep-apart marker (Wedding & Banquet only) */}
+              {!isOffice && !isConcert && (isBroken ? (
                 <g className="marker-broken">
                   <circle cx={t.x + 0.8} cy={t.y - 0.82} r="0.26" className="badge-broken" />
                   <text x={t.x + 0.8} y={t.y - 0.81} className="badge-mark" textAnchor="middle" dominantBaseline="central">
@@ -921,34 +1138,36 @@ export default function FloorPlan({
                   <rect x="-0.2" y="-0.2" width="0.4" height="0.4" rx="0.06" transform="rotate(45)" className="badge-apart" />
                   <circle cx="0" cy="0" r="0.065" fill="#FFFDF8" />
                 </g>
-              ) : null}
+              ) : null)}
             </g>
           );
         })}
 
-        {/* Brass patio heaters */}
-        {heaters.map((h) => {
-          const pos = heaterEmblemPos(h, tables, W, H, hasMandap);
-          return (
-            <g key={h.id} className="heater-mark">
-              {pos.moved && !pos.corner && (
-                <line x1={pos.x} y1={pos.y} x2={h.x} y2={h.y} className="heater-leader" />
-              )}
-              <circle cx={pos.x} cy={pos.y} r="0.62" className="heater-ripple" />
-              <circle cx={pos.x} cy={pos.y} r="0.38" className="heater-ring" />
-              <circle cx={pos.x} cy={pos.y} r="0.16" className="heater-core" />
-              <text
-                x={pos.x + (pos.labelDx ?? 0)}
-                y={pos.y + (pos.labelDy ?? -0.62)}
-                className="heater-tag"
-                textAnchor="middle"
-                dominantBaseline="central"
-              >
-                {h.id}
-              </text>
-            </g>
-          );
-        })}
+        {/* Brass patio heaters (completely REMOVED in Concert & Office modes!) */}
+        {!isConcert &&
+          !isOffice &&
+          heaters.map((h) => {
+            const pos = heaterEmblemPos(h, tables, W, H, hasMandap);
+            return (
+              <g key={h.id} className="heater-mark">
+                {pos.moved && !pos.corner && (
+                  <line x1={pos.x} y1={pos.y} x2={h.x} y2={h.y} className="heater-leader" />
+                )}
+                <circle cx={pos.x} cy={pos.y} r="0.62" className="heater-ripple" />
+                <circle cx={pos.x} cy={pos.y} r="0.38" className="heater-ring" />
+                <circle cx={pos.x} cy={pos.y} r="0.16" className="heater-core" />
+                <text
+                  x={pos.x + (pos.labelDx ?? 0)}
+                  y={pos.y + (pos.labelDy ?? -0.62)}
+                  className="heater-tag"
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                >
+                  {h.id}
+                </text>
+              </g>
+            );
+          })}
 
         {/* Washroom directional badge */}
         {washroom && (
@@ -981,14 +1200,21 @@ export default function FloorPlan({
           );
         })}
 
-        {/* Curved ink-and-brass arrows showing moved families after late RSVP */}
+        {/* Curved ink-and-brass arrows showing moved families/groups after late RSVP (or live preview!) */}
         {moved.map((m) => {
           const a = byId.get(m.from);
           const b = byId.get(m.to);
           if (!a || !b) return null;
           const arc = curvedPath(a, b, 1.54, 1.68, 0.19);
+          const badge = `T${tableNum(m.from)} → T${tableNum(m.to)}`;
           return (
-            <path key={`arrow-${m.id}`} d={arc.d} pathLength="100" className="move-arrow" markerEnd="url(#arrowhead)" />
+            <g key={`arrow-${m.id}`} className="move-arc-group" pointerEvents="none">
+              <path d={arc.d} pathLength="100" className="move-arrow" markerEnd="url(#arrowhead)" />
+              <rect x={arc.mx - 1.5} y={arc.my - 0.36} width="3.0" height="0.72" rx="0.36" filter="url(#pill-shadow)" fill="#fff8ea" stroke="#9e6214" strokeWidth="0.06" />
+              <text x={arc.mx} y={arc.my + 0.02} textAnchor="middle" dominantBaseline="central" style={{ fontSize: "0.35px", fontWeight: 700, fill: "#7a4708" }}>
+                {badge}
+              </text>
+            </g>
           );
         })}
         </svg>
@@ -1000,13 +1226,28 @@ export default function FloorPlan({
           {hoveredTable ? (
             <>
               <span className="hs-title">
-                <span className="hs-swatch" style={{ background: warmthColor(hoveredTable.warmth) }} />
+                <span
+                  className="hs-swatch"
+                  style={{
+                    background: isConcert
+                      ? CONCERT_TIER_STYLE[concertTiers[hoveredTable.id] || "low"].bg
+                      : isOffice
+                      ? officePrestigeColor(officePrestige[hoveredTable.id] ?? 50)
+                      : warmthColor(hoveredTable.warmth),
+                  }}
+                />
                 {t("tableLabel", { n: tableNum(hoveredTable.id) })}
               </span>
               <span className="hs-sep">·</span>
-              <span>{locWarmth(hoveredTable.warmth, t)} ({Math.round(hoveredTable.warmth)})</span>
+              <span>
+                {isConcert
+                  ? `${CONCERT_TIER_STYLE[concertTiers[hoveredTable.id] || "low"].section} · ${CONCERT_TIER_STYLE[concertTiers[hoveredTable.id] || "low"].label}`
+                  : isOffice
+                  ? `Prestige ${Math.round(officePrestige[hoveredTable.id] ?? 50)}`
+                  : `${locWarmth(hoveredTable.warmth, t)} (${Math.round(hoveredTable.warmth)})`}
+              </span>
               <span className="hs-sep">·</span>
-              <span>{hoveredStats?.used ?? 0}/{hoveredTable.capacity}</span>
+              <span>{(isConcert || isOffice ? hoveredStats?.guests : hoveredStats?.used) ?? 0}/{hoveredTable.capacity}</span>
               {hoveredTable.row && hoveredTable.wing && (
                 <>
                   <span className="hs-sep">·</span>
@@ -1081,6 +1322,34 @@ export default function FloorPlan({
 export function Legend({ hasMandap = false }) {
   const { t } = useI18n();
   const { theme } = useTheme();
+  if (theme.id === "concert") {
+    return (
+      <div className="legend mp-legend">
+        <ul className="legend-keys">
+          <li><i className="key-dot" style={{ background: "#6d2d6e", boxShadow: "0 0 0 1.5px #c99628" }} />Section 1 · High / VIP</li>
+          <li><i className="key-dot" style={{ background: "#b8557c" }} />Section 2 · Medium</li>
+          <li><i className="key-dot" style={{ background: "#6e7fa3" }} />Section 3 · Low</li>
+          {hasMandap && <li><i className="mk-mandap" />{theme.focal}</li>}
+          {hasMandap && <li><i className="mk-access" />{t("legendRoute")}</li>}
+          {hasMandap && <li><i className="mk-exit" />{t("legendExit")}</li>}
+        </ul>
+      </div>
+    );
+  }
+  if (theme.id === "corporate") {
+    return (
+      <div className="legend mp-legend">
+        <ul className="legend-keys">
+          <li><i className="key-dot" style={{ background: "#1b436e", boxShadow: "0 0 0 2px #d4961d" }} />Front Row (Chairman, MD, Directors, GM, VIP)</li>
+          <li><i className="key-dot" style={{ background: "#2d6596" }} />Second Row (Sr Mgmt, Clients, Partners, Dept Heads)</li>
+          <li><i className="key-dot" style={{ background: "#5d8eb8" }} />Middle (Managers, Employers)</li>
+          <li><i className="key-dot" style={{ background: "#9ab3c9" }} />Rear (Employees, Staff, Other)</li>
+          {hasMandap && <li><i className="mk-mandap" />{theme.focal}</li>}
+          {hasMandap && <li><i className="mk-exit" />{t("legendExit")}</li>}
+        </ul>
+      </div>
+    );
+  }
   return (
     <div className="legend mp-legend">
       <div className="legend-warmth">

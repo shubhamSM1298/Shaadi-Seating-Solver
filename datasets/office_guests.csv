@@ -1,0 +1,161 @@
+Employee ID,Employee Name,Designation,Department,VIP Status,Priority Level,Guest Category,Assigned Seat,Seating Section
+EMP001,Girish Verma,Chairman,Executive Office,Yes,1,Executive Leadership,A10,Executive Front Row
+EMP002,Zoya Gupta,Managing Director,Executive Office,Yes,2,Executive Leadership,A11,Executive Front Row
+EMP003,Chetan Soni,Director,Engineering,Yes,3,Senior Management,A09,Executive Front Row
+EMP004,Parth Singh,Director,Product,Yes,3,Senior Management,A12,Executive Front Row
+EMP005,Sonal Banerjee,Director,Finance,Yes,3,Senior Management,A08,Executive Front Row
+EMP006,Rashmi Jain,Director,Operations,Yes,3,Senior Management,A13,Executive Front Row
+EMP007,Rashmi Gupta,VIP Guest,External,Yes,3,External VIP,A07,VIP Reserved
+EMP008,Deepika Verma,VIP Guest,External,Yes,3,External VIP,A14,VIP Reserved
+EMP009,Sunita Agarwal,VIP Guest,External,Yes,3,External VIP,A06,VIP Reserved
+EMP010,Lakshmi Sethi,VIP Guest,External,Yes,3,External VIP,A15,VIP Reserved
+EMP011,Vandana Chatterjee,VIP Guest,External,Yes,3,External VIP,A05,VIP Reserved
+EMP012,Karan Sinha,VIP Guest,External,Yes,3,External VIP,A16,VIP Reserved
+EMP013,Venkat Goyal,VIP Guest,External,Yes,3,External VIP,A04,VIP Reserved
+EMP014,Anjali Pillai,VIP Guest,External,Yes,3,External VIP,A17,VIP Reserved
+EMP015,Venkat Shah,General Manager,Engineering,Yes,4,Senior Management,A03,Executive Front Row
+EMP016,Gayatri Banerjee,General Manager,Sales,Yes,4,Senior Management,A18,Executive Front Row
+EMP017,Sunita Kapoor,General Manager,Operations,Yes,4,Senior Management,A02,Executive Front Row
+EMP018,Lalit Kapoor,General Manager,Finance,Yes,4,Senior Management,A19,Executive Front Row
+EMP019,Usha Patel,General Manager,HR,Yes,4,Senior Management,A01,Executive Front Row
+EMP020,Rohan Pandey,General Manager,Design,Yes,4,Senior Management,A20,Executive Front Row
+EMP021,Mohan Mishra,Senior Manager,Engineering,No,5,Management,B10,Management Block
+EMP022,Venkat Mehta,Senior Manager,Product,No,5,Management,B11,Management Block
+EMP023,Gayatri Joshi,Senior Manager,Finance,No,5,Management,B09,Management Block
+EMP024,Sunita Chopra,Senior Manager,Operations,No,5,Management,B12,Management Block
+EMP025,Sanjay Shetty,Senior Manager,Sales,No,5,Management,B08,Management Block
+EMP026,Manoj Joshi,Senior Manager,HR,No,5,Management,B13,Management Block
+EMP027,Arjun Bansal,Senior Manager,Legal,No,5,Management,B07,Management Block
+EMP028,Indira Joshi,Senior Manager,Design,No,5,Management,B14,Management Block
+EMP029,Sudha Joshi,Senior Manager,Engineering,No,5,Management,B06,Management Block
+EMP030,Heena Kapoor,Senior Manager,Product,No,5,Management,B15,Management Block
+EMP031,Tarun Kulkarni,Senior Manager,Finance,No,5,Management,B05,Management Block
+EMP032,Gayatri Goyal,Senior Manager,Operations,No,5,Management,B16,Management Block
+EMP033,Pranav Menon,Senior Manager,Sales,No,5,Management,B04,Management Block
+EMP034,Tanvi Pandey,Senior Manager,HR,No,5,Management,B17,Management Block
+EMP035,Ekta Banerjee,Senior Manager,Legal,No,5,Management,B03,Management Block
+EMP036,Venkat Gupta,Senior Manager,Design,No,5,Management,B18,Management Block
+EMP037,Ananya Reddy,Senior Manager,Engineering,No,5,Management,B02,Management Block
+EMP038,Akash Hegde,Senior Manager,Product,No,5,Management,B19,Management Block
+EMP039,Simran Verma,Staff Engineer,Engineering,No,6,Employee,B01,Department Seating
+EMP040,Balaji Malhotra,Staff Engineer,Engineering,No,6,Employee,B20,Department Seating
+EMP041,Kabir Mishra,Staff Engineer,Engineering,No,6,Employee,C01,Department Seating
+EMP042,Varun Choudhary,Staff Engineer,Engineering,No,6,Employee,C02,Department Seating
+EMP043,Omkar Mehta,Staff Engineer,Engineering,No,6,Employee,C03,Department Seating
+EMP044,Gauri Goyal,Staff Engineer,Engineering,No,6,Employee,C04,Department Seating
+EMP045,Aishwarya Pandey,Staff Engineer,Engineering,No,6,Employee,C05,Department Seating
+EMP046,Madhu Chatterjee,Staff Engineer,Engineering,No,6,Employee,C06,Department Seating
+EMP047,Anjali Iyer,Staff Engineer,Engineering,No,6,Employee,C07,Department Seating
+EMP048,Ashok Deshmukh,Staff Engineer,Engineering,No,6,Employee,C08,Department Seating
+EMP049,Akash Pillai,Staff Engineer,Engineering,No,6,Employee,C09,Department Seating
+EMP050,Anil Kapoor,Staff Engineer,Engineering,No,6,Employee,C10,Department Seating
+EMP051,Reyansh Malhotra,Staff Engineer,Engineering,No,6,Employee,C11,Department Seating
+EMP052,Kavya Saxena,Staff Engineer,Engineering,No,6,Employee,C12,Department Seating
+EMP053,Subhash Mukherjee,Staff Engineer,Engineering,No,6,Employee,C13,Department Seating
+EMP054,Vaishali Sharma,Staff Engineer,Engineering,No,6,Employee,C14,Department Seating
+EMP055,Keerthi Bansal,Staff Engineer,Engineering,No,6,Employee,C15,Department Seating
+EMP056,Manoj Saxena,Staff Engineer,Engineering,No,6,Employee,C16,Department Seating
+EMP057,Akash Pandey,Software Engineer,Engineering,No,6,Employee,C17,Department Seating
+EMP058,Pooja Saxena,Software Engineer,Engineering,No,6,Employee,C18,Department Seating
+EMP059,Rashmi Iyer,Software Engineer,Engineering,No,6,Employee,C19,Department Seating
+EMP060,Harini Bhatia,Software Engineer,Engineering,No,6,Employee,C20,Department Seating
+EMP061,Alok Mukherjee,Software Engineer,Engineering,No,6,Employee,D01,Department Seating
+EMP062,Ramesh Hegde,Software Engineer,Engineering,No,6,Employee,D02,Department Seating
+EMP063,Rajesh Shah,Software Engineer,Engineering,No,6,Employee,D03,Department Seating
+EMP064,Aditi Khanna,Software Engineer,Engineering,No,6,Employee,D04,Department Seating
+EMP065,Anjali Goyal,Software Engineer,Engineering,No,6,Employee,D05,Department Seating
+EMP066,Sanjay Banerjee,Software Engineer,Engineering,No,6,Employee,D06,Department Seating
+EMP067,Rohan Patel,Software Engineer,Engineering,No,6,Employee,D07,Department Seating
+EMP068,Tanvi Rao,Software Engineer,Engineering,No,6,Employee,D08,Department Seating
+EMP069,Isha Gupta,Software Engineer,Engineering,No,6,Employee,D09,Department Seating
+EMP070,Surya Deshmukh,Software Engineer,Engineering,No,6,Employee,D10,Department Seating
+EMP071,Ekta Chatterjee,Software Engineer,Engineering,No,6,Employee,D11,Department Seating
+EMP072,Pallavi Banerjee,Software Engineer,Engineering,No,6,Employee,D12,Department Seating
+EMP073,Radha Chopra,Software Engineer,Engineering,No,6,Employee,D13,Department Seating
+EMP074,Venkat Banerjee,Software Engineer,Engineering,No,6,Employee,D14,Department Seating
+EMP075,Neha Jain,Software Engineer,Engineering,No,6,Employee,D15,Department Seating
+EMP076,Tarun Tiwari,Software Engineer,Engineering,No,6,Employee,D16,Department Seating
+EMP077,Anil Hegde,Software Engineer,Engineering,No,6,Employee,D17,Department Seating
+EMP078,Uma Trivedi,Software Engineer,Engineering,No,6,Employee,D18,Department Seating
+EMP079,Meera Shah,Product Manager,Product,No,6,Employee,D19,Department Seating
+EMP080,Deepika Mukherjee,Product Manager,Product,No,6,Employee,D20,Department Seating
+EMP081,Surya Banerjee,Product Manager,Product,No,6,Employee,E01,Department Seating
+EMP082,Archana Hegde,Product Manager,Product,No,6,Employee,E02,Department Seating
+EMP083,Akash Shetty,Product Manager,Product,No,6,Employee,E03,Department Seating
+EMP084,Ganesh Deshmukh,Product Manager,Product,No,6,Employee,E04,Department Seating
+EMP085,Mala Hegde,Product Manager,Product,No,6,Employee,E05,Department Seating
+EMP086,Chetan Rao,Product Manager,Product,No,6,Employee,E06,Department Seating
+EMP087,Vandana Deshmukh,Product Manager,Product,No,6,Employee,E07,Department Seating
+EMP088,Ishaan Chopra,Product Manager,Product,No,6,Employee,E08,Department Seating
+EMP089,Venu Malhotra,Product Manager,Product,No,6,Employee,E09,Department Seating
+EMP090,Srinivas Rao,Product Manager,Product,No,6,Employee,E10,Department Seating
+EMP091,Sushma Iyer,Product Manager,Product,No,6,Employee,E11,Department Seating
+EMP092,Heena Gupta,Product Manager,Product,No,6,Employee,E12,Department Seating
+EMP093,Lalit Deshmukh,Financial Analyst,Finance,No,6,Employee,E13,Department Seating
+EMP094,Meera Bhatia,Financial Analyst,Finance,No,6,Employee,E14,Department Seating
+EMP095,Meera Malhotra,Financial Analyst,Finance,No,6,Employee,E15,Department Seating
+EMP096,Pooja Mukherjee,Financial Analyst,Finance,No,6,Employee,E16,Department Seating
+EMP097,Varun Nair,Financial Analyst,Finance,No,6,Employee,E17,Department Seating
+EMP098,Madhu Sharma,Financial Analyst,Finance,No,6,Employee,E18,Department Seating
+EMP099,Neha Trivedi,Financial Analyst,Finance,No,6,Employee,E19,Department Seating
+EMP100,Sneha Goyal,Financial Analyst,Finance,No,6,Employee,E20,Department Seating
+EMP101,Chetan Shah,Financial Analyst,Finance,No,6,Employee,F01,Department Seating
+EMP102,Omkar Reddy,Financial Analyst,Finance,No,6,Employee,F02,Department Seating
+EMP103,Nidhi Goyal,Financial Analyst,Finance,No,6,Employee,F03,Department Seating
+EMP104,Harini Iyer,Financial Analyst,Finance,No,6,Employee,F04,Department Seating
+EMP105,Arjun Sharma,Financial Analyst,Finance,No,6,Employee,F05,Department Seating
+EMP106,Usha Saxena,Financial Analyst,Finance,No,6,Employee,F06,Department Seating
+EMP107,Shubham Pillai,Operations Lead,Operations,No,6,Employee,F07,Department Seating
+EMP108,Lalit Malhotra,Operations Lead,Operations,No,6,Employee,F08,Department Seating
+EMP109,Vandana Bansal,Operations Lead,Operations,No,6,Employee,F09,Department Seating
+EMP110,Ankur Iyer,Operations Lead,Operations,No,6,Employee,F10,Department Seating
+EMP111,Sachin Nair,Operations Lead,Operations,No,6,Employee,F11,Department Seating
+EMP112,Surya Choudhary,Operations Lead,Operations,No,6,Employee,F12,Department Seating
+EMP113,Omkar Saxena,Operations Lead,Operations,No,6,Employee,F13,Department Seating
+EMP114,Deepak Sharma,Operations Lead,Operations,No,6,Employee,F14,Department Seating
+EMP115,Tanvi Jain,Operations Lead,Operations,No,6,Employee,F15,Department Seating
+EMP116,Smita Soni,Operations Lead,Operations,No,6,Employee,F16,Department Seating
+EMP117,Swati Hegde,Operations Lead,Operations,No,6,Employee,F17,Department Seating
+EMP118,Raghu Choudhary,Operations Lead,Operations,No,6,Employee,F18,Department Seating
+EMP119,Ajay Choudhary,Operations Lead,Operations,No,6,Employee,F19,Department Seating
+EMP120,Indira Chatterjee,Operations Lead,Operations,No,6,Employee,F20,Department Seating
+EMP121,Rohan Singh,Account Executive,Sales,No,6,Employee,G01,Department Seating
+EMP122,Mayank Hegde,Account Executive,Sales,No,6,Employee,G02,Department Seating
+EMP123,Venu Trivedi,Account Executive,Sales,No,6,Employee,G03,Department Seating
+EMP124,Balaji Trivedi,Account Executive,Sales,No,6,Employee,G04,Department Seating
+EMP125,Rajesh Joshi,Account Executive,Sales,No,6,Employee,G05,Department Seating
+EMP126,Ganesh Chatterjee,Account Executive,Sales,No,6,Employee,G06,Department Seating
+EMP127,Dhruv Agarwal,Account Executive,Sales,No,6,Employee,G07,Department Seating
+EMP128,Shubham Shetty,Account Executive,Sales,No,6,Employee,G08,Department Seating
+EMP129,Ekta Khanna,Account Executive,Sales,No,6,Employee,G09,Department Seating
+EMP130,Shubham Hegde,Account Executive,Sales,No,6,Employee,G10,Department Seating
+EMP131,Harish Menon,Account Executive,Sales,No,6,Employee,G11,Department Seating
+EMP132,Shreya Nair,Account Executive,Sales,No,6,Employee,G12,Department Seating
+EMP133,Sadhana Tiwari,Account Executive,Sales,No,6,Employee,G13,Department Seating
+EMP134,Sarika Agarwal,Account Executive,Sales,No,6,Employee,G14,Department Seating
+EMP135,Vidya Trivedi,HR Specialist,HR,No,6,Employee,G15,Department Seating
+EMP136,Shalini Rao,HR Specialist,HR,No,6,Employee,G16,Department Seating
+EMP137,Chetan Verma,HR Specialist,HR,No,6,Employee,G17,Department Seating
+EMP138,Dinesh Mukherjee,HR Specialist,HR,No,6,Employee,G18,Department Seating
+EMP139,Nandini Banerjee,HR Specialist,HR,No,6,Employee,G19,Department Seating
+EMP140,Chitra Shetty,HR Specialist,HR,No,6,Employee,G20,Department Seating
+EMP141,Vaishali Mehta,HR Specialist,HR,No,6,Employee,H01,Department Seating
+EMP142,Uma Agarwal,HR Specialist,HR,No,6,Employee,H02,Department Seating
+EMP143,Trisha Choudhary,HR Specialist,HR,No,6,Employee,H03,Department Seating
+EMP144,Venkat Chatterjee,HR Specialist,HR,No,6,Employee,H04,Department Seating
+EMP145,Ashok Chatterjee,Legal Counsel,Legal,No,6,Employee,H05,Department Seating
+EMP146,Reyansh Hegde,Legal Counsel,Legal,No,6,Employee,H06,Department Seating
+EMP147,Shubham Khanna,Legal Counsel,Legal,No,6,Employee,H07,Department Seating
+EMP148,Priya Pillai,Legal Counsel,Legal,No,6,Employee,H08,Department Seating
+EMP149,Meera Shetty,Legal Counsel,Legal,No,6,Employee,H09,Department Seating
+EMP150,Sarika Sinha,Legal Counsel,Legal,No,6,Employee,H10,Department Seating
+EMP151,Kishore Soni,Product Designer,Design,No,6,Employee,H11,Department Seating
+EMP152,Sonal Bhatia,Product Designer,Design,No,6,Employee,H12,Department Seating
+EMP153,Nandini Sharma,Product Designer,Design,No,6,Employee,H13,Department Seating
+EMP154,Aishwarya Khanna,Product Designer,Design,No,6,Employee,H14,Department Seating
+EMP155,Radha Saxena,Product Designer,Design,No,6,Employee,H15,Department Seating
+EMP156,Sudha Verma,Product Designer,Design,No,6,Employee,H16,Department Seating
+EMP157,Karthik Mehta,Product Designer,Design,No,6,Employee,H17,Department Seating
+EMP158,Tejas Pillai,Product Designer,Design,No,6,Employee,H18,Department Seating
+EMP159,Sowmya Rao,Product Designer,Design,No,6,Employee,H19,Department Seating
+EMP160,Kiran Sethi,Product Designer,Design,No,6,Employee,H20,Department Seating

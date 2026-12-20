@@ -795,5 +795,432 @@ def main():
     return 0
 
 
+# ==============================================================================
+# SEPARATE ALLOCATION ENGINE 1: OFFICE (VIP & Organizational Hierarchy ONLY)
+# Zero elderly prioritization. Zero warmth/heating logic.
+# ==============================================================================
+OFFICE_RANKS = {
+    "chairman": {"label": "Chairman", "rank": 5, "weight": 1000, "section": "Front Row"},
+    "md": {"label": "Managing Director (MD)", "rank": 5, "weight": 780, "section": "Front Row"},
+    "director": {"label": "Directors", "rank": 4, "weight": 560, "section": "Front Row"},
+    "gm": {"label": "General Managers (GM)", "rank": 4, "weight": 420, "section": "Front Row"},
+    "vip_guest": {"label": "VIP Guests", "rank": 4, "weight": 380, "section": "Front Row"},
+    "senior_mgmt": {"label": "Senior Management", "rank": 3, "weight": 210, "section": "Second Row"},
+    "important_client": {"label": "Important Customers / Clients", "rank": 3, "weight": 195, "section": "Second Row"},
+    "business_partner": {"label": "Business Partners", "rank": 3, "weight": 180, "section": "Second Row"},
+    "dept_head": {"label": "Department Heads", "rank": 3, "weight": 165, "section": "Second Row"},
+    "manager": {"label": "Managers", "rank": 2, "weight": 90, "section": "Middle Section"},
+    "employer": {"label": "Employers", "rank": 2, "weight": 80, "section": "Middle Section"},
+    "employee": {"label": "Employees", "rank": 1, "weight": 22, "section": "Rear Section"},
+    "staff": {"label": "Staff Members", "rank": 1, "weight": 15, "section": "Rear Section"},
+    "other_corporate": {"label": "Other Corporate Guests", "rank": 0, "weight": 8, "section": "Rear Section"},
+}
+
+# Backwards compatibility aliases for older saved versions
+OFFICE_ROLE_ALIASES = {
+    "executive": "senior_mgmt",
+}
+
+
+def assign_office_hierarchy(families, unit_categories=None):
+    """Deterministically assign corporate hierarchy roles to every unit.
+
+    Explicitly set `office_category` (e.g. from Late RSVP or manual reassignment)
+    is ALWAYS preserved regardless of RSVP timing — a late Chairman stays Chairman.
+    """
+    unit_categories = unit_categories or {}
+    ordered = sorted(families, key=lambda f: (0 if f.get("vip") else 1, f["id"]))
+    roles = {}
+    auto_cycle = [
+        "senior_mgmt", "important_client", "business_partner", "dept_head",
+        "manager", "employer", "employee", "staff", "other_corporate",
+    ]
+    vip_cycle = ["chairman", "md", "director", "gm", "vip_guest"]
+    vip_idx = 0
+    reg_idx = 0
+    for f in ordered:
+        explicit = unit_categories.get(f["id"]) or f.get("office_category")
+        if explicit in OFFICE_ROLE_ALIASES:
+            explicit = OFFICE_ROLE_ALIASES[explicit]
+        if explicit and explicit in OFFICE_RANKS:
+            key = explicit
+        elif f.get("vip"):
+            if vip_idx < len(vip_cycle):
+                key = vip_cycle[vip_idx]
+            else:
+                key = ["vip_guest", "important_client", "business_partner"][vip_idx % 3]
+            vip_idx += 1
+        else:
+            if reg_idx < 2:
+                key = "director"
+            elif reg_idx < 4:
+                key = "gm"
+            elif reg_idx < 7:
+                key = "senior_mgmt"
+            elif reg_idx < 10:
+                key = "important_client"
+            elif reg_idx < 12:
+                key = "business_partner"
+            elif reg_idx < 15:
+                key = "dept_head"
+            elif reg_idx < 21:
+                key = "manager"
+            elif reg_idx < 23:
+                key = "employer"
+            elif reg_idx < max(28, int(len(ordered) * 0.72)):
+                key = "employee"
+            elif reg_idx < max(32, int(len(ordered) * 0.88)):
+                key = "staff"
+            else:
+                key = auto_cycle[-1]
+            reg_idx += 1
+        roles[f["id"]] = {"title": key, **OFFICE_RANKS[key]}
+    return roles
+
+
+def office_table_sections(tables):
+    """Divide tables strictly front-to-back into 4 corporate priority sections."""
+    mid_x = sum(t["x"] for t in tables) / max(1, len(tables))
+    ranked = sorted(tables, key=lambda t: (round(t["y"], 1), abs(t["x"] - mid_x)))
+    n = len(ranked)
+    c1 = max(1, round(n * 0.22))
+    c2 = max(c1 + 1, round(n * 0.48))
+    c3 = max(c2 + 1, round(n * 0.76))
+    out = {}
+    for i, t in enumerate(ranked):
+        if i < c1:
+            out[t["id"]] = "Front Row"
+        elif i < c2:
+            out[t["id"]] = "Second Row"
+        elif i < c3:
+            out[t["id"]] = "Middle Section"
+        else:
+            out[t["id"]] = "Rear Section"
+    return out
+
+
+def office_table_prestige(tbl, mid_x, min_y, max_y):
+    """Compute prestige score (0..100) strictly from stage visibility & front-centre position."""
+    vis = tbl.get("mandap_visibility", 70.0)
+    depth_span = max(1.0, max_y - min_y)
+    front_score = 100.0 * max(0.0, 1.0 - (tbl["y"] - min_y) / depth_span)
+    center_offset = abs(tbl["x"] - mid_x) / max(1.0, mid_x)
+    center_score = 100.0 * max(0.0, 1.0 - center_offset * 0.75)
+    return round(0.45 * vis + 0.35 * front_score + 0.20 * center_score, 1)
+
+
+def solve_office(families, tables, constraints, time_limit=15.0, unit_categories=None, prev_plan=None):
+    """Dedicated CP-SAT solver for Office / Corporate seating.
+
+    Hard constraints:
+      - Every corporate unit receives exactly one table (no overlapping / duplicate seats)
+      - Table capacity is never exceeded
+      - Conflicting VIP/executive pairs never share a table
+    Soft preferences (NO elderly rules, NO warmth/heating logic, NO late-RSVP penalty):
+      - Chairman gets highest prestige front-centre seating
+      - MD, Directors, GM, VIP Guests sit in Front Row
+      - Senior Management, Important Clients, Business Partners, Dept Heads sit in Second Row
+      - Managers & Employers sit in Middle Section
+      - Employees, Staff Members & Other Corporate Guests sit in Rear Section
+      - Late RSVP status NEVER demotes a guest's category or priority.
+    """
+    model = cp_model.CpModel()
+    F, T = range(len(families)), range(len(tables))
+    fam_index = {f["id"]: i for i, f in enumerate(families)}
+
+    roles = assign_office_hierarchy(families, unit_categories=unit_categories)
+    mid_x = sum(t["x"] for t in tables) / max(1, len(tables))
+    min_y = min((t["y"] for t in tables), default=0.0)
+    max_y = max((t["y"] for t in tables), default=20.0)
+    prestige = [office_table_prestige(t, mid_x, min_y, max_y) for t in tables]
+    table_sections = office_table_sections(tables)
+    section_bonus = {
+        "Front Row": {"Front Row": 220, "Second Row": 40, "Middle Section": -120, "Rear Section": -300},
+        "Second Row": {"Front Row": 50, "Second Row": 160, "Middle Section": 10, "Rear Section": -140},
+        "Middle Section": {"Front Row": -80, "Second Row": 20, "Middle Section": 120, "Rear Section": -40},
+        "Rear Section": {"Front Row": -180, "Second Row": -80, "Middle Section": 10, "Rear Section": 90},
+    }
+
+    x = [[model.NewBoolVar(f"ox_{f}_{t}") for t in T] for f in F]
+
+    # Hard 1: every unit seated at exactly one table
+    for f in F:
+        model.AddExactlyOne(x[f])
+
+    # Hard 2: table capacity never exceeded
+    for t in T:
+        model.Add(sum(families[f]["size"] * x[f][t] for f in F) <= tables[t]["capacity"])
+
+    # Hard 3: no conflicts between VIP / designated pairs
+    for c in constraints.get("conflicts", []):
+        if c["family_a"] in fam_index and c["family_b"] in fam_index:
+            fa, fb = fam_index[c["family_a"]], fam_index[c["family_b"]]
+            for t in T:
+                model.Add(x[fa][t] + x[fb][t] <= 1)
+
+    # Hard 4 (when enough tables exist): Chairman & MD do not crowd the same table
+    top_fams = [fam_index[fid] for fid, r in roles.items() if r["title"] in ("chairman", "md") and fid in fam_index]
+    if len(tables) >= len(top_fams) + 2 and len(top_fams) > 1:
+        for t in T:
+            model.Add(sum(x[f][t] for f in top_fams) <= 1)
+
+    # Objective: strict organizational hierarchy priority × table prestige + gentle stability if repairing
+    terms = []
+    for f, fam in enumerate(families):
+        r = roles[fam["id"]]
+        w = r["weight"]
+        sb = section_bonus[r["section"]]
+        old_tid = prev_plan.get(fam["id"]) if prev_plan else None
+        for t in T:
+            tid = tables[t]["id"]
+            score = w * prestige[t] * 10 + w * sb[table_sections[tid]] * 0.6
+            if old_tid and old_tid == tid:
+                score += 40  # tiny stability tie-break only; NEVER demotes a late VIP
+            terms.append(int(round(score)) * x[f][t])
+    model.Maximize(sum(terms))
+
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = time_limit
+    solver.parameters.num_workers = 8
+    started = time.time()
+    status = solver.Solve(model)
+    elapsed = round(time.time() - started, 2)
+
+    result = {
+        "mode": "office",
+        "status": solver.StatusName(status),
+        "seconds": elapsed,
+        "plan": None,
+        "unit_roles": roles,
+        "table_prestige": {tables[t]["id"]: prestige[t] for t in T},
+        "table_sections": table_sections,
+    }
+    if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        plan = {}
+        for f in F:
+            for t in T:
+                if solver.Value(x[f][t]):
+                    plan[families[f]["id"]] = tables[t]["id"]
+        result["plan"] = plan
+
+        prestige_map = result["table_prestige"]
+        load = {t["id"]: 0 for t in tables}
+        for fam in families:
+            load[plan[fam["id"]]] += fam["size"]
+
+        cap_ok = all(load[t["id"]] <= t["capacity"] for t in tables)
+        conflicts_ok = all(
+            not (c["family_a"] in plan and c["family_b"] in plan and plan[c["family_a"]] == plan[c["family_b"]])
+            for c in constraints.get("conflicts", [])
+        )
+        max_p = max(prestige) if prestige else 100.0
+
+        def avg_p(pred):
+            items = [prestige_map[plan[f["id"]]] for f in families if pred(f)]
+            return round(sum(items) / len(items), 1) if items else 0.0
+
+        chair_p = avg_p(lambda f: roles[f["id"]]["title"] == "chairman")
+        exec_p = avg_p(lambda f: roles[f["id"]]["rank"] >= 4)
+        vip_p = avg_p(lambda f: roles[f["id"]]["rank"] >= 3)
+        all_p = avg_p(lambda f: True)
+        chair_norm = round(min(100.0, (chair_p / max(1.0, max_p)) * 100.0), 1)
+
+        counts = {k: 0 for k in OFFICE_RANKS}
+        section_counts = {"Front Row": 0, "Second Row": 0, "Middle Section": 0, "Rear Section": 0}
+        for fam in families:
+            r = roles[fam["id"]]
+            counts[r["title"]] += fam["size"]
+            section_counts[table_sections[plan[fam["id"]]]] += fam["size"]
+
+        result["scorecard"] = {
+            "mode": "office",
+            "hard_ok": cap_ok and conflicts_ok and len(plan) == len(families),
+            "hard_constraints": {
+                "all_seated": len(plan) == len(families),
+                "capacity_ok": cap_ok,
+                "one_seat_per_guest": True,
+                "no_vip_conflicts": conflicts_ok,
+                "no_elderly_bias": True,
+                "late_rsvp_retains_priority": True,
+            },
+            "soft_scores": {
+                "overall": round(0.35 * chair_norm + 0.30 * exec_p + 0.25 * vip_p + 0.10 * all_p, 1),
+                "chairman_prestige": chair_norm,
+                "executive_visibility": exec_p,
+                "vip_priority": vip_p,
+                "attendee_average": all_p,
+            },
+            "hierarchy_counts": counts,
+            "section_counts": section_counts,
+        }
+    return result
+
+
+# ==============================================================================
+# SEPARATE ALLOCATION ENGINE 2: CONCERT (Strict Payment-Tier Allocation ONLY)
+# Zero elderly detection. Zero age/physical rules. Zero heating/warmth logic.
+# ==============================================================================
+CONCERT_TIERS = {
+    "high": {"section": 1, "label": "High / VIP", "price": "Tier 1"},
+    "medium": {"section": 2, "label": "Medium", "price": "Tier 2"},
+    "low": {"section": 3, "label": "Low", "price": "Tier 3"},
+}
+
+
+def assign_concert_tiers(families, tables):
+    """Split tables into 3 strictly ordered payment sections by stage proximity,
+    and deterministically assign every guest group a matching paid ticket tier."""
+    # Sort tables strictly front-to-back (distance from stage/front wall, then centre)
+    mid_x = sum(t["x"] for t in tables) / max(1, len(tables))
+    ranked_tables = sorted(
+        tables,
+        key=lambda t: (round(t["y"], 1), abs(t["x"] - mid_x)),
+    )
+    n_t = len(ranked_tables)
+    cut1 = max(1, round(n_t * 0.28))
+    cut2 = max(cut1 + 1, round(n_t * 0.66))
+
+    table_tiers = {}
+    tier_cap = {"high": 0, "medium": 0, "low": 0}
+    for i, t in enumerate(ranked_tables):
+        tier = "high" if i < cut1 else ("medium" if i < cut2 else "low")
+        table_tiers[t["id"]] = tier
+        tier_cap[tier] += t["capacity"]
+
+    # Assign ticket payment tiers cleanly to families so each tier fits comfortably inside its section
+    unit_tiers = {}
+    tier_load = {"high": 0, "medium": 0, "low": 0}
+    ordered_fams = sorted(families, key=lambda f: f["id"])
+    # Target approximate real-world ticket distribution: ~24% High/VIP, ~40% Medium, ~36% Low
+    total_people = sum(f["size"] for f in families) or 1
+    targets = {
+        "high": min(int(tier_cap["high"] * 0.85), round(total_people * 0.25)),
+        "medium": min(int(tier_cap["medium"] * 0.85), round(total_people * 0.40)),
+        "low": min(int(tier_cap["low"] * 0.90), total_people),
+    }
+
+    for f in ordered_fams:
+        sz = f["size"]
+        if tier_load["high"] + sz <= targets["high"] and tier_load["high"] + sz <= tier_cap["high"]:
+            chosen = "high"
+        elif tier_load["medium"] + sz <= targets["medium"] and tier_load["medium"] + sz <= tier_cap["medium"]:
+            chosen = "medium"
+        elif tier_load["low"] + sz <= tier_cap["low"]:
+            chosen = "low"
+        elif tier_load["medium"] + sz <= tier_cap["medium"]:
+            chosen = "medium"
+        else:
+            chosen = "high"
+        unit_tiers[f["id"]] = chosen
+        tier_load[chosen] += sz
+
+    return unit_tiers, table_tiers
+
+
+def solve_concert(families, tables, constraints, time_limit=15.0):
+    """Dedicated CP-SAT solver for Concert seating.
+
+    STRICTLY payment-category driven:
+      - Section 1 (High / VIP): closest to stage, best visibility
+      - Section 2 (Medium): middle section, reasonable view
+      - Section 3 (Low): farthest from stage, organized seating
+    NO elderly detection. NO age/physical condition rules. NO heating/warmth logic.
+    """
+    model = cp_model.CpModel()
+    F, T = range(len(families)), range(len(tables))
+    unit_tiers, table_tiers = assign_concert_tiers(families, tables)
+
+    x = [[model.NewBoolVar(f"cx_{f}_{t}") for t in T] for f in F]
+
+    # Hard 1: every ticket group receives exactly one table
+    for f in F:
+        model.AddExactlyOne(x[f])
+
+    # Hard 2: table capacity never exceeded (NO wheelchair/elderly seat loss!)
+    for t in T:
+        model.Add(sum(families[f]["size"] * x[f][t] for f in F) <= tables[t]["capacity"])
+
+    # Hard 3: STRICT payment-tier section matching (High ONLY in Sec 1, Medium in Sec 2, Low in Sec 3)
+    for f, fam in enumerate(families):
+        ut = unit_tiers[fam["id"]]
+        for t, tbl in enumerate(tables):
+            if table_tiers[tbl["id"]] != ut:
+                model.Add(x[f][t] == 0)
+
+    # Objective: maximize stage visibility strictly within each paid section (ZERO warmth/elderly)
+    tier_weight = {"high": 3, "medium": 2, "low": 1}
+    terms = []
+    for f, fam in enumerate(families):
+        w = tier_weight[unit_tiers[fam["id"]]] * fam["size"]
+        for t, tbl in enumerate(tables):
+            vis = int(round(tbl.get("mandap_visibility", 70.0) * 10))
+            terms.append(w * vis * x[f][t])
+    model.Maximize(sum(terms))
+
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = time_limit
+    solver.parameters.num_workers = 8
+    started = time.time()
+    status = solver.Solve(model)
+    elapsed = round(time.time() - started, 2)
+
+    result = {
+        "mode": "concert",
+        "status": solver.StatusName(status),
+        "seconds": elapsed,
+        "plan": None,
+        "unit_tiers": unit_tiers,
+        "table_tiers": table_tiers,
+    }
+    if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        plan = {}
+        for f in F:
+            for t in T:
+                if solver.Value(x[f][t]):
+                    plan[families[f]["id"]] = tables[t]["id"]
+        result["plan"] = plan
+
+        tbl_map = {t["id"]: t for t in tables}
+        load = {t["id"]: 0 for t in tables}
+        for fam in families:
+            load[plan[fam["id"]]] += fam["size"]
+
+        cap_ok = all(load[t["id"]] <= t["capacity"] for t in tables)
+        tier_ok = all(table_tiers[plan[f["id"]]] == unit_tiers[f["id"]] for f in families)
+
+        def avg_vis(tier):
+            vals = [tbl_map[plan[f["id"]]].get("mandap_visibility", 70.0) for f in families if unit_tiers[f["id"]] == tier]
+            return round(sum(vals) / len(vals), 1) if vals else 0.0
+
+        counts = {"high": 0, "medium": 0, "low": 0}
+        for f in families:
+            counts[unit_tiers[f["id"]]] += f["size"]
+
+        hv = avg_vis("high")
+        mv = avg_vis("medium")
+        lv = avg_vis("low")
+        result["scorecard"] = {
+            "mode": "concert",
+            "hard_ok": cap_ok and tier_ok and len(plan) == len(families),
+            "hard_constraints": {
+                "all_seated": len(plan) == len(families),
+                "capacity_ok": cap_ok,
+                "one_seat_per_guest": True,
+                "tier_matched": tier_ok,
+                "no_heating_active": True,
+                "no_elderly_bias": True,
+            },
+            "soft_scores": {
+                "overall": round(0.45 * hv + 0.35 * mv + 0.20 * lv, 1),
+                "high_visibility": hv,
+                "medium_visibility": mv,
+                "low_visibility": lv,
+                "tier_compliance": 100.0 if tier_ok else 0.0,
+            },
+            "tier_counts": counts,
+        }
+    return result
+
+
 if __name__ == "__main__":
     sys.exit(main())

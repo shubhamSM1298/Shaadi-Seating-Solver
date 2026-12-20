@@ -1,0 +1,201 @@
+Guest ID,Guest Name,Family ID,Family Name,Relationship,Bride/Groom Side,Age,VIP Status,Wheelchair Requirement,Conflict Group,Assigned Table,Seating Priority
+W001,Arvind Iyer,FAM-B01,Iyer,Grandfather,Bride,69,Yes,Yes,,T02,1 - Highest
+W002,Aditi Iyer,FAM-B01,Iyer,Grandmother,Bride,73,Yes,No,,T02,1 - Highest
+W003,Zoya Iyer,FAM-B01,Iyer,Aunt,Bride,59,Yes,No,,T02,1 - Highest
+W004,Pallavi Iyer,FAM-B01,Iyer,Relative,Bride,58,Yes,No,,T02,1 - Highest
+W005,Ramesh Iyer,FAM-B01,Iyer,Uncle,Bride,60,Yes,No,,T02,1 - Highest
+W006,Aarti Iyer,FAM-B01,Iyer,Child,Bride,6,Yes,No,,T02,1 - Highest
+W007,Vivaan Malhotra,FAM-G01,Malhotra,Grandfather,Groom,75,Yes,Yes,,T01,1 - Highest
+W008,Gayatri Malhotra,FAM-G01,Malhotra,Grandmother,Groom,78,Yes,No,,T01,1 - Highest
+W009,Rashmi Malhotra,FAM-G01,Malhotra,Cousin,Groom,34,Yes,No,,T01,1 - Highest
+W010,Sneha Malhotra,FAM-G01,Malhotra,Cousin,Groom,43,Yes,No,,T01,1 - Highest
+W011,Sakshi Malhotra,FAM-G01,Malhotra,Cousin,Groom,26,Yes,No,,T01,1 - Highest
+W012,Dev Malhotra,FAM-G01,Malhotra,Child,Groom,12,Yes,No,,T01,1 - Highest
+W013,Vivek Nair,FAM-B02,Nair,Grandfather,Bride,68,Yes,No,,T04,1 - Highest
+W014,Harini Nair,FAM-B02,Nair,Grandmother,Bride,70,Yes,No,,T04,1 - Highest
+W015,Meenakshi Nair,FAM-B02,Nair,Relative,Bride,26,Yes,No,,T04,1 - Highest
+W016,Balaji Nair,FAM-B02,Nair,Uncle,Bride,48,Yes,No,,T04,1 - Highest
+W017,Vaishali Nair,FAM-B02,Nair,Child,Bride,14,Yes,No,,T04,1 - Highest
+W018,Ganesh Kapoor,FAM-G02,Kapoor,Grandfather,Groom,82,Yes,No,,T03,1 - Highest
+W019,Zoya Kapoor,FAM-G02,Kapoor,Grandmother,Groom,69,Yes,No,,T03,1 - Highest
+W020,Naveen Kapoor,FAM-G02,Kapoor,Relative,Groom,53,Yes,No,,T03,1 - Highest
+W021,Aditi Kapoor,FAM-G02,Kapoor,Aunt,Groom,24,Yes,No,,T03,1 - Highest
+W022,Sowmya Kapoor,FAM-G02,Kapoor,Child,Groom,16,Yes,No,,T03,1 - Highest
+W023,Mihir Rao,FAM-B03,Rao,Grandfather,Bride,70,No,No,,T06,1 - Highest
+W024,Nidhi Rao,FAM-B03,Rao,Grandmother,Bride,79,No,No,,T06,1 - Highest
+W025,Parth Rao,FAM-B03,Rao,Uncle,Bride,50,No,No,CF-1,T06,3 - Standard
+W026,Seema Rao,FAM-B03,Rao,Cousin,Bride,56,No,No,,T06,3 - Standard
+W027,Vandana Rao,FAM-B03,Rao,Child,Bride,13,No,No,,T06,3 - Standard
+W028,Ashok Reddy,FAM-B04,Reddy,Grandfather,Bride,74,No,No,,T10,1 - Highest
+W029,Ritu Reddy,FAM-B04,Reddy,Grandmother,Bride,69,No,No,,T10,1 - Highest
+W030,Sanjay Reddy,FAM-B04,Reddy,Uncle,Bride,23,No,No,CF-1,T10,3 - Standard
+W031,Sunita Reddy,FAM-B04,Reddy,Relative,Bride,54,No,No,,T10,3 - Standard
+W032,Gayatri Reddy,FAM-B04,Reddy,Child,Bride,8,No,No,,T10,3 - Standard
+W033,Venkat Sharma,FAM-G03,Sharma,Grandfather,Groom,75,No,No,,T05,1 - Highest
+W034,Meenakshi Sharma,FAM-G03,Sharma,Grandmother,Groom,77,No,No,,T05,1 - Highest
+W035,Abhishek Sharma,FAM-G03,Sharma,Relative,Groom,56,No,No,CF-2,T05,3 - Standard
+W036,Shubham Sharma,FAM-G03,Sharma,Cousin,Groom,50,No,No,,T05,3 - Standard
+W037,Trisha Sharma,FAM-G03,Sharma,Child,Groom,16,No,No,,T05,3 - Standard
+W038,Tarun Verma,FAM-G04,Verma,Grandfather,Groom,82,No,No,,T09,1 - Highest
+W039,Anjali Verma,FAM-G04,Verma,Grandmother,Groom,71,No,No,,T09,1 - Highest
+W040,Omkar Verma,FAM-G04,Verma,Uncle,Groom,38,No,No,CF-2,T09,3 - Standard
+W041,Dhruv Verma,FAM-G04,Verma,Cousin,Groom,27,No,No,,T09,3 - Standard
+W042,Diya Verma,FAM-G04,Verma,Child,Groom,7,No,No,,T09,3 - Standard
+W043,Aarav Menon,FAM-B05,Menon,Grandfather,Bride,69,No,Yes,,T08,1 - Highest
+W044,Swati Menon,FAM-B05,Menon,Parent,Bride,46,No,No,,T08,3 - Standard
+W045,Bhavna Menon,FAM-B05,Menon,Aunt,Bride,36,No,No,,T08,3 - Standard
+W046,Mohit Menon,FAM-B05,Menon,Child,Bride,14,No,No,,T08,3 - Standard
+W047,Akash Khanna,FAM-G05,Khanna,Grandfather,Groom,72,No,Yes,,T07,1 - Highest
+W048,Ananya Khanna,FAM-G05,Khanna,Parent,Groom,36,No,No,,T07,3 - Standard
+W049,Deepika Khanna,FAM-G05,Khanna,Cousin,Groom,58,No,No,,T07,3 - Standard
+W050,Parth Khanna,FAM-G05,Khanna,Child,Groom,13,No,No,,T07,3 - Standard
+W051,Prakash Patel,FAM-B06,Patel,Parent,Bride,50,No,No,,T06,3 - Standard
+W052,Sangeeta Patel,FAM-B06,Patel,Parent,Bride,51,No,No,,T06,3 - Standard
+W053,Nikhil Patel,FAM-B06,Patel,Uncle,Bride,47,No,No,CF-3,T06,3 - Standard
+W054,Vidya Patel,FAM-B06,Patel,Child,Bride,7,No,No,,T06,3 - Standard
+W055,Sanjay Gupta,FAM-G06,Gupta,Parent,Groom,44,No,No,,T05,3 - Standard
+W056,Lakshmi Gupta,FAM-G06,Gupta,Parent,Groom,48,No,No,,T05,3 - Standard
+W057,Vijay Gupta,FAM-G06,Gupta,Relative,Groom,21,No,No,CF-3,T05,3 - Standard
+W058,Sachin Gupta,FAM-G06,Gupta,Child,Groom,6,No,No,,T05,3 - Standard
+W059,Akash Deshmukh,FAM-B07,Deshmukh,Grandfather,Bride,78,No,No,,T10,1 - Highest
+W060,Kavya Deshmukh,FAM-B07,Deshmukh,Grandmother,Bride,79,No,No,,T10,1 - Highest
+W061,Parth Deshmukh,FAM-B07,Deshmukh,Uncle,Bride,53,No,No,,T10,3 - Standard
+W062,Shruti Deshmukh,FAM-B07,Deshmukh,Cousin,Bride,40,No,No,,T10,3 - Standard
+W063,Harini Deshmukh,FAM-B07,Deshmukh,Child,Bride,6,No,No,,T10,3 - Standard
+W064,Varun Joshi,FAM-G07,Joshi,Grandfather,Groom,77,No,No,,T09,1 - Highest
+W065,Madhu Joshi,FAM-G07,Joshi,Grandmother,Groom,67,No,No,,T09,1 - Highest
+W066,Keerthi Joshi,FAM-G07,Joshi,Relative,Groom,60,No,No,,T09,3 - Standard
+W067,Vandana Joshi,FAM-G07,Joshi,Aunt,Groom,25,No,No,,T09,3 - Standard
+W068,Kunal Joshi,FAM-G07,Joshi,Child,Groom,5,No,No,,T09,3 - Standard
+W069,Mohit Kulkarni,FAM-B08,Kulkarni,Parent,Bride,33,No,No,,T08,3 - Standard
+W070,Trisha Kulkarni,FAM-B08,Kulkarni,Parent,Bride,33,No,No,,T08,3 - Standard
+W071,Isha Kulkarni,FAM-B08,Kulkarni,Aunt,Bride,51,No,No,,T08,3 - Standard
+W072,Surya Kulkarni,FAM-B08,Kulkarni,Child,Bride,7,No,No,,T08,3 - Standard
+W073,Nikhil Agarwal,FAM-G08,Agarwal,Parent,Groom,36,No,No,,T07,3 - Standard
+W074,Jaya Agarwal,FAM-G08,Agarwal,Parent,Groom,53,No,No,,T07,3 - Standard
+W075,Zoya Agarwal,FAM-G08,Agarwal,Relative,Groom,38,No,No,,T07,3 - Standard
+W076,Seema Agarwal,FAM-G08,Agarwal,Child,Groom,6,No,No,,T07,3 - Standard
+W077,Sachin Mukherjee,FAM-B09,Mukherjee,Grandfather,Bride,70,No,No,,T12,1 - Highest
+W078,Rekha Mukherjee,FAM-B09,Mukherjee,Grandmother,Bride,67,No,No,,T12,1 - Highest
+W079,Sakshi Mukherjee,FAM-B09,Mukherjee,Relative,Bride,52,No,No,,T12,3 - Standard
+W080,Anjali Mukherjee,FAM-B09,Mukherjee,Relative,Bride,32,No,No,,T12,3 - Standard
+W081,Ganesh Mukherjee,FAM-B09,Mukherjee,Child,Bride,12,No,No,,T12,3 - Standard
+W082,Ganesh Bansal,FAM-G09,Bansal,Grandfather,Groom,80,No,No,,T11,1 - Highest
+W083,Sadhana Bansal,FAM-G09,Bansal,Grandmother,Groom,77,No,No,,T11,1 - Highest
+W084,Praveen Bansal,FAM-G09,Bansal,Uncle,Groom,34,No,No,,T11,3 - Standard
+W085,Mayank Bansal,FAM-G09,Bansal,Uncle,Groom,26,No,No,,T11,3 - Standard
+W086,Vidya Bansal,FAM-G09,Bansal,Child,Groom,15,No,No,,T11,3 - Standard
+W087,Tarun Chatterjee,FAM-B10,Chatterjee,Parent,Bride,49,No,No,,T12,3 - Standard
+W088,Sudha Chatterjee,FAM-B10,Chatterjee,Parent,Bride,32,No,No,,T12,3 - Standard
+W089,Mala Chatterjee,FAM-B10,Chatterjee,Aunt,Bride,43,No,No,,T12,3 - Standard
+W090,Ritu Chatterjee,FAM-B10,Chatterjee,Child,Bride,6,No,No,,T12,3 - Standard
+W091,Lalit Choudhary,FAM-G10,Choudhary,Parent,Groom,53,No,No,,T11,3 - Standard
+W092,Aarti Choudhary,FAM-G10,Choudhary,Parent,Groom,36,No,No,,T11,3 - Standard
+W093,Heena Choudhary,FAM-G10,Choudhary,Cousin,Groom,27,No,No,,T11,3 - Standard
+W094,Akash Choudhary,FAM-G10,Choudhary,Child,Groom,6,No,No,,T11,3 - Standard
+W095,Tarun Pillai,FAM-B11,Pillai,Parent,Bride,55,No,No,,T14,3 - Standard
+W096,Aditi Pillai,FAM-B11,Pillai,Parent,Bride,52,No,No,,T14,3 - Standard
+W097,Abhishek Pillai,FAM-B11,Pillai,Cousin,Bride,38,No,No,,T14,3 - Standard
+W098,Srinivas Pillai,FAM-B11,Pillai,Child,Bride,10,No,No,,T14,3 - Standard
+W099,Rajesh Sethi,FAM-G11,Sethi,Parent,Groom,40,No,No,,T13,3 - Standard
+W100,Vidya Sethi,FAM-G11,Sethi,Parent,Groom,32,No,No,,T13,3 - Standard
+W101,Vikram Sethi,FAM-G11,Sethi,Cousin,Groom,47,No,No,,T13,3 - Standard
+W102,Aditya Sethi,FAM-G11,Sethi,Child,Groom,6,No,No,,T13,3 - Standard
+W103,Sunil Shetty,FAM-B12,Shetty,Parent,Bride,41,No,No,,T14,3 - Standard
+W104,Sonal Shetty,FAM-B12,Shetty,Parent,Bride,35,No,No,,T14,3 - Standard
+W105,Yash Shetty,FAM-B12,Shetty,Cousin,Bride,50,No,No,,T14,3 - Standard
+W106,Ankur Shetty,FAM-B12,Shetty,Child,Bride,10,No,No,,T14,3 - Standard
+W107,Sunil Bhatia,FAM-G12,Bhatia,Parent,Groom,45,No,No,,T13,3 - Standard
+W108,Sushma Bhatia,FAM-G12,Bhatia,Parent,Groom,53,No,No,,T13,3 - Standard
+W109,Sudha Bhatia,FAM-G12,Bhatia,Cousin,Groom,45,No,No,,T13,3 - Standard
+W110,Kavya Bhatia,FAM-G12,Bhatia,Child,Groom,5,No,No,,T13,3 - Standard
+W111,Hemant Hegde,FAM-B13,Hegde,Parent,Bride,41,No,No,,T16,3 - Standard
+W112,Bhavna Hegde,FAM-B13,Hegde,Parent,Bride,41,No,No,,T16,3 - Standard
+W113,Isha Hegde,FAM-B13,Hegde,Cousin,Bride,47,No,No,,T16,3 - Standard
+W114,Lakshmi Hegde,FAM-B13,Hegde,Child,Bride,13,No,No,,T16,3 - Standard
+W115,Vikram Chopra,FAM-G13,Chopra,Parent,Groom,49,No,No,,T15,3 - Standard
+W116,Akshara Chopra,FAM-G13,Chopra,Parent,Groom,55,No,No,,T15,3 - Standard
+W117,Bhavna Chopra,FAM-G13,Chopra,Aunt,Groom,60,No,No,,T15,3 - Standard
+W118,Prakash Chopra,FAM-G13,Chopra,Child,Groom,6,No,No,,T15,3 - Standard
+W119,Akash Bhat,FAM-B14,Bhat,Parent,Bride,48,No,No,,T16,3 - Standard
+W120,Sarika Bhat,FAM-B14,Bhat,Parent,Bride,51,No,No,,T16,3 - Standard
+W121,Prakash Bhat,FAM-B14,Bhat,Uncle,Bride,48,No,No,,T16,3 - Standard
+W122,Ishaan Sinha,FAM-G14,Sinha,Parent,Groom,43,No,No,,T15,3 - Standard
+W123,Uma Sinha,FAM-G14,Sinha,Parent,Groom,44,No,No,,T15,3 - Standard
+W124,Nandini Sinha,FAM-G14,Sinha,Aunt,Groom,47,No,No,,T15,3 - Standard
+W125,Prakash Trivedi,FAM-B15,Trivedi,Parent,Bride,56,No,No,,T16,3 - Standard
+W126,Kavya Trivedi,FAM-B15,Trivedi,Parent,Bride,37,No,No,,T16,3 - Standard
+W127,Praveen Trivedi,FAM-B15,Trivedi,Relative,Bride,37,No,No,,T16,3 - Standard
+W128,Aditya Mishra,FAM-G15,Mishra,Parent,Groom,32,No,No,,T15,3 - Standard
+W129,Anjali Mishra,FAM-G15,Mishra,Parent,Groom,40,No,No,,T15,3 - Standard
+W130,Deepika Mishra,FAM-G15,Mishra,Relative,Groom,37,No,No,,T15,3 - Standard
+W131,Mahesh Jain,FAM-B16,Jain,Parent,Bride,52,No,No,,T18,3 - Standard
+W132,Meera Jain,FAM-B16,Jain,Parent,Bride,37,No,No,,T18,3 - Standard
+W133,Priya Jain,FAM-B16,Jain,Cousin,Bride,42,No,No,,T18,3 - Standard
+W134,Vivaan Saxena,FAM-G16,Saxena,Parent,Groom,53,No,No,,T17,3 - Standard
+W135,Radha Saxena,FAM-G16,Saxena,Parent,Groom,52,No,No,,T17,3 - Standard
+W136,Venkat Saxena,FAM-G16,Saxena,Relative,Groom,24,No,No,,T17,3 - Standard
+W137,Yash Shah,FAM-B17,Shah,Couple,Bride,36,No,No,,T02,3 - Standard
+W138,Sunita Shah,FAM-B17,Shah,Couple,Bride,54,No,No,,T02,3 - Standard
+W139,Lalit Goyal,FAM-G17,Goyal,Couple,Groom,39,No,No,,T01,3 - Standard
+W140,Smita Goyal,FAM-G17,Goyal,Couple,Groom,40,No,No,,T01,3 - Standard
+W141,Vivek Soni,FAM-B18,Soni,Couple,Bride,38,No,No,,T14,3 - Standard
+W142,Keerthi Soni,FAM-B18,Soni,Couple,Bride,43,No,No,,T14,3 - Standard
+W143,Mayank Pandey,FAM-G18,Pandey,Couple,Groom,52,No,No,,T13,3 - Standard
+W144,Sowmya Pandey,FAM-G18,Pandey,Couple,Groom,49,No,No,,T13,3 - Standard
+W145,Kiran Rao,GRP-BF1,Bride College Friends,Friend,Bride,41,No,No,,T22,4 - General
+W146,Tejas Sharma,GRP-BF1,Bride College Friends,Friend,Bride,36,No,No,,T22,4 - General
+W147,Meera Kapoor,GRP-BF1,Bride College Friends,Friend,Bride,34,No,No,,T22,4 - General
+W148,Sushma Goyal,GRP-BF1,Bride College Friends,Friend,Bride,25,No,No,,T22,4 - General
+W149,Harish Verma,GRP-BF1,Bride College Friends,Friend,Bride,31,No,No,,T22,4 - General
+W150,Dev Bhat,GRP-BF1,Bride College Friends,Friend,Bride,40,No,No,,T22,4 - General
+W151,Uma Goyal,GRP-BF2,Bride School Friends,Friend,Bride,24,No,No,,T20,4 - General
+W152,Venkat Patel,GRP-BF2,Bride School Friends,Friend,Bride,39,No,No,,T20,4 - General
+W153,Vijay Singh,GRP-BF2,Bride School Friends,Friend,Bride,25,No,No,,T20,4 - General
+W154,Seema Gupta,GRP-BF2,Bride School Friends,Friend,Bride,40,No,No,,T20,4 - General
+W155,Nikhil Mukherjee,GRP-BF2,Bride School Friends,Friend,Bride,41,No,No,,T20,4 - General
+W156,Sudha Joshi,GRP-GF1,Groom College Friends,Friend,Groom,32,No,No,,T21,4 - General
+W157,Vivaan Shetty,GRP-GF1,Groom College Friends,Friend,Groom,35,No,No,,T21,4 - General
+W158,Sudha Goyal,GRP-GF1,Groom College Friends,Friend,Groom,38,No,No,,T21,4 - General
+W159,Kunal Banerjee,GRP-GF1,Groom College Friends,Friend,Groom,28,No,No,,T21,4 - General
+W160,Nikhil Verma,GRP-GF1,Groom College Friends,Friend,Groom,40,No,No,,T21,4 - General
+W161,Sarika Mehta,GRP-GF1,Groom College Friends,Friend,Groom,26,No,No,,T21,4 - General
+W162,Venu Joshi,GRP-GF2,Groom Office Colleagues,Colleague,Groom,40,No,No,,T23,4 - General
+W163,Gayatri Patel,GRP-GF2,Groom Office Colleagues,Colleague,Groom,26,No,No,,T23,4 - General
+W164,Rekha Pillai,GRP-GF2,Groom Office Colleagues,Colleague,Groom,25,No,No,,T23,4 - General
+W165,Sachin Trivedi,GRP-GF2,Groom Office Colleagues,Colleague,Groom,32,No,No,,T23,4 - General
+W166,Lalit Shah,GRP-GF2,Groom Office Colleagues,Colleague,Groom,38,No,No,,T23,4 - General
+W167,Keerthi Hegde,GRP-GF2,Groom Office Colleagues,Colleague,Groom,30,No,No,,T23,4 - General
+W168,Rajesh Iyer,GRP-BC1,Bride Office Colleagues,Colleague,Bride,34,No,No,,T24,4 - General
+W169,Rekha Menon,GRP-BC1,Bride Office Colleagues,Colleague,Bride,38,No,No,,T24,4 - General
+W170,Archana Soni,GRP-BC1,Bride Office Colleagues,Colleague,Bride,28,No,No,,T24,4 - General
+W171,Shruti Jain,GRP-BC1,Bride Office Colleagues,Colleague,Bride,40,No,No,,T24,4 - General
+W172,Indira Malhotra,GRP-BC1,Bride Office Colleagues,Colleague,Bride,35,No,No,,T24,4 - General
+W173,Sachin Bhatia,GRP-VIP1,VIP Family Friends,VIP Guest,Groom,37,Yes,No,,T03,1 - Highest
+W174,Mala Kulkarni,GRP-VIP1,VIP Family Friends,VIP Guest,Groom,36,Yes,No,,T03,1 - Highest
+W175,Reyansh Bansal,GRP-VIP1,VIP Family Friends,VIP Guest,Groom,37,Yes,No,,T03,1 - Highest
+W176,Arvind Bansal,GRP-VIP1,VIP Family Friends,VIP Guest,Groom,33,Yes,No,,T03,1 - Highest
+W177,Divya Goyal,GRP-VIP2,VIP Family Friends,VIP Guest,Bride,37,Yes,No,,T04,1 - Highest
+W178,Hemant Kulkarni,GRP-VIP2,VIP Family Friends,VIP Guest,Bride,31,Yes,No,,T04,1 - Highest
+W179,Subhash Mukherjee,GRP-VIP2,VIP Family Friends,VIP Guest,Bride,40,Yes,No,,T04,1 - Highest
+W180,Vandana Chopra,GRP-VIP2,VIP Family Friends,VIP Guest,Bride,41,Yes,No,,T04,1 - Highest
+W181,Chetan Tiwari,FAM-B19,Tiwari,Grandfather,Bride,68,No,No,,T18,1 - Highest
+W182,Simran Tiwari,FAM-B19,Tiwari,Grandmother,Bride,76,No,No,,T18,1 - Highest
+W183,Omkar Tiwari,FAM-B19,Tiwari,Relative,Bride,42,No,No,,T18,3 - Standard
+W184,Sudha Tiwari,FAM-B19,Tiwari,Aunt,Bride,48,No,No,,T18,3 - Standard
+W185,Priya Tiwari,FAM-B19,Tiwari,Child,Bride,15,No,No,,T18,3 - Standard
+W186,Yash Singh,FAM-G19,Singh,Grandfather,Groom,82,No,No,,T17,1 - Highest
+W187,Indira Singh,FAM-G19,Singh,Grandmother,Groom,76,No,No,,T17,1 - Highest
+W188,Lalit Singh,FAM-G19,Singh,Uncle,Groom,38,No,No,,T17,3 - Standard
+W189,Zoya Singh,FAM-G19,Singh,Cousin,Groom,29,No,No,,T17,3 - Standard
+W190,Smita Singh,FAM-G19,Singh,Child,Groom,12,No,No,,T17,3 - Standard
+W191,Arjun Nair,FAM-B20,Nair Extended,Grandfather,Bride,68,No,No,,T20,1 - Highest
+W192,Nandini Nair,FAM-B20,Nair Extended,Grandmother,Bride,77,No,No,,T20,1 - Highest
+W193,Raghav Nair,FAM-B20,Nair Extended,Uncle,Bride,38,No,No,,T20,3 - Standard
+W194,Mayank Nair,FAM-B20,Nair Extended,Uncle,Bride,34,No,No,,T20,3 - Standard
+W195,Sushma Nair,FAM-B20,Nair Extended,Child,Bride,13,No,No,,T20,3 - Standard
+W196,Lalit Malhotra,FAM-G20,Malhotra Extended,Grandfather,Groom,69,No,No,,T19,1 - Highest
+W197,Kiran Malhotra,FAM-G20,Malhotra Extended,Grandmother,Groom,76,No,No,,T19,1 - Highest
+W198,Sanjay Malhotra,FAM-G20,Malhotra Extended,Uncle,Groom,27,No,No,,T19,3 - Standard
+W199,Madhu Malhotra,FAM-G20,Malhotra Extended,Cousin,Groom,35,No,No,,T19,3 - Standard
+W200,Ishaan Malhotra,FAM-G20,Malhotra Extended,Child,Groom,14,No,No,,T19,3 - Standard

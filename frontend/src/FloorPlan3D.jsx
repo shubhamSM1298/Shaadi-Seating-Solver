@@ -2,7 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { warmthColor, textOn } from "./color.js";
-import { tableNum } from "./derive.js";
+import {
+  tableNum,
+  getConcertTableTiers,
+  CONCERT_TIER_STYLE,
+  getOfficePrestigeMap,
+  officePrestigeColor,
+  officePrestigeText,
+} from "./derive.js";
 import { useTheme } from "./themes.jsx";
 
 // Build a crisp canvas texture for each round tabletop showing the table number
@@ -494,25 +501,27 @@ export default function FloorPlan3D({ wedding, tableUnits, selected, onSelect })
       }
     }
 
-    // ---- Brass Patio Heaters ----
-    const poleMat = track(new THREE.MeshStandardMaterial({ color: "#b67e28", metalness: 0.7, roughness: 0.35 }));
-    const glowMat = track(new THREE.MeshStandardMaterial({ color: "#ffbf5e", emissive: "#ff8c1a", emissiveIntensity: 1.3 }));
-    const poleGeo = track(new THREE.CylinderGeometry(0.06, 0.12, 2.2, 10));
-    const domeGeo = track(new THREE.ConeGeometry(0.45, 0.22, 14));
-    const glowGeo = track(new THREE.CylinderGeometry(0.14, 0.14, 0.35, 10));
-    for (const h of wedding.heaters ?? []) {
-      const pole = new THREE.Mesh(poleGeo, poleMat);
-      pole.position.set(h.x, 1.1, h.y);
-      pole.castShadow = true;
-      scene.add(pole);
+    // ---- Brass Patio Heaters (REMOVED in Concert & Office modes!) ----
+    if (theme.id !== "concert" && theme.id !== "corporate") {
+      const poleMat = track(new THREE.MeshStandardMaterial({ color: "#b67e28", metalness: 0.7, roughness: 0.35 }));
+      const glowMat = track(new THREE.MeshStandardMaterial({ color: "#ffbf5e", emissive: "#ff8c1a", emissiveIntensity: 1.3 }));
+      const poleGeo = track(new THREE.CylinderGeometry(0.06, 0.12, 2.2, 10));
+      const domeGeo = track(new THREE.ConeGeometry(0.45, 0.22, 14));
+      const glowGeo = track(new THREE.CylinderGeometry(0.14, 0.14, 0.35, 10));
+      for (const h of wedding.heaters ?? []) {
+        const pole = new THREE.Mesh(poleGeo, poleMat);
+        pole.position.set(h.x, 1.1, h.y);
+        pole.castShadow = true;
+        scene.add(pole);
 
-      const core = new THREE.Mesh(glowGeo, glowMat);
-      core.position.set(h.x, 2.0, h.y);
-      scene.add(core);
+        const core = new THREE.Mesh(glowGeo, glowMat);
+        core.position.set(h.x, 2.0, h.y);
+        scene.add(core);
 
-      const dome = new THREE.Mesh(domeGeo, poleMat);
-      dome.position.set(h.x, 2.3, h.y);
-      scene.add(dome);
+        const dome = new THREE.Mesh(domeGeo, poleMat);
+        dome.position.set(h.x, 2.3, h.y);
+        scene.add(dome);
+      }
     }
 
     // ---- Round Banquet Tables, Oriented Chairs & Seated Guests ----
@@ -543,9 +552,22 @@ export default function FloorPlan3D({ wedding, tableUnits, selected, onSelect })
     scene.add(selRing);
     selRingRef.current = selRing;
 
+    const isConcert3d = theme.id === "concert";
+    const isOffice3d = theme.id === "corporate";
+    const cTiers3d = isConcert3d ? getConcertTableTiers(wedding.tables, wedding.current?.table_tiers) : {};
+    const oPrest3d = isOffice3d ? getOfficePrestigeMap(wedding.tables, wedding.current?.table_prestige) : {};
+
     for (const t of wedding.tables) {
-      const colorHex = warmthColor(t.warmth);
-      const textHex = textOn(t.warmth);
+      const colorHex = isConcert3d
+        ? CONCERT_TIER_STYLE[cTiers3d[t.id] || "low"].bg
+        : isOffice3d
+        ? officePrestigeColor(oPrest3d[t.id] ?? 50)
+        : warmthColor(t.warmth);
+      const textHex = isConcert3d
+        ? CONCERT_TIER_STYLE[cTiers3d[t.id] || "low"].fg
+        : isOffice3d
+        ? officePrestigeText(oPrest3d[t.id] ?? 50)
+        : textOn(t.warmth);
 
       const skirtMat = track(new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.72 }));
       const skirt = new THREE.Mesh(skirtGeo, skirtMat);
@@ -619,7 +641,7 @@ export default function FloorPlan3D({ wedding, tableUnits, selected, onSelect })
           group.add(head);
           pickables.push(head);
 
-          if (s.elderly) {
+          if (s.elderly && !isConcert3d && !isOffice3d) {
             const halo = new THREE.Mesh(elderRingGeo, elderRingMat);
             halo.rotation.x = Math.PI / 2;
             halo.position.set(0, 1.24, 0.02);

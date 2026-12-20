@@ -1,6 +1,16 @@
 import { useMemo, useState } from "react";
 import { warmthColor, warmthLabel, textOn } from "./color.js";
-import { tableNum } from "./derive.js";
+import {
+  tableNum,
+  getConcertTableTiers,
+  CONCERT_TIER_STYLE,
+  getOfficePrestigeMap,
+  getOfficeSectionMap,
+  OFFICE_CATEGORIES,
+  OFFICE_SECTION_META,
+  officePrestigeColor,
+  officePrestigeText,
+} from "./derive.js";
 import { useI18n } from "./i18n.jsx";
 import { useTheme } from "./themes.jsx";
 
@@ -188,9 +198,58 @@ export default function Dashboard({
     };
   }, [wedding, tableStats, hasPlan, plan, threshold, lostPerWc, t]);
 
+  const isConcert = theme.id === "concert";
+  const isOffice = theme.id === "corporate";
+  const scMode = cur?.scorecard?.mode;
+  const concertTierMap = useMemo(
+    () => (isConcert ? getConcertTableTiers(wedding.tables, cur?.table_tiers) : {}),
+    [isConcert, wedding.tables, cur?.table_tiers]
+  );
+  const officePrestigeMap = useMemo(
+    () => (isOffice ? getOfficePrestigeMap(wedding.tables, cur?.table_prestige) : {}),
+    [isOffice, wedding.tables, cur?.table_prestige]
+  );
+  const officeSectionMap = useMemo(
+    () => (isOffice ? getOfficeSectionMap(wedding.tables, cur?.table_sections) : {}),
+    [isOffice, wedding.tables, cur?.table_sections]
+  );
+  const officeRoles = cur?.office_roles ?? {};
+  const officeCats = cur?.office_categories ?? wedding.office_categories ?? {};
+  const officeLateIds = useMemo(
+    () => new Set(cur?.office_late_ids ?? wedding.office_late_ids ?? []),
+    [cur?.office_late_ids, wedding.office_late_ids]
+  );
+  const officeStats = useMemo(() => {
+    if (!isOffice) return null;
+    const sections = { "Front Row": 0, "Second Row": 0, "Middle Section": 0, "Rear Section": 0 };
+    const catCounts = Object.fromEntries(OFFICE_CATEGORIES.map((c) => [c.id, 0]));
+    let vipTotal = 0;
+    for (const u of wedding.units) {
+      const key = officeCats[u.id] || officeRoles[u.id]?.title || (u.vip ? "vip_guest" : "employee");
+      if (key in catCounts) catCounts[key] += u.size;
+      const tid = plan?.[u.id];
+      const sec = tid ? officeSectionMap[tid] : null;
+      if (sec && sec in sections) sections[sec] += u.size;
+      if (u.vip || ["chairman", "md", "director", "gm", "vip_guest", "important_client", "business_partner", "dept_head", "senior_mgmt"].includes(key)) {
+        vipTotal += u.size;
+      }
+    }
+    return { sections, catCounts, vipTotal };
+  }, [isOffice, wedding.units, officeCats, officeRoles, officeSectionMap, plan]);
+
   const rows = useMemo(() => {
     const filtered = wedding.tables.filter((tb) => {
       const st = tableStats.get(tb.id);
+      if (isOffice) {
+        const unitsHere = tableUnits.get(tb.id) ?? [];
+        if (filter === "front") return officeSectionMap[tb.id] === "Front Row";
+        if (filter === "second") return officeSectionMap[tb.id] === "Second Row";
+        if (filter === "middle") return officeSectionMap[tb.id] === "Middle Section";
+        if (filter === "rear") return officeSectionMap[tb.id] === "Rear Section";
+        if (filter === "vip") return unitsHere.some((u) => (officeRoles[u.id]?.rank ?? 0) >= 4);
+        if (filter === "late") return unitsHere.some((u) => officeLateIds.has(u.id));
+        return true;
+      }
       if (filter === "occupied") return (st?.guests ?? 0) > 0;
       if (filter === "empty") return (st?.guests ?? 0) === 0;
       if (filter === "accessible") return tb.accessible;
@@ -198,13 +257,13 @@ export default function Dashboard({
       return true;
     });
     return filtered.sort((a, b) => {
-      if (sortBy === "warmth") return b.warmth - a.warmth;
+      if (sortBy === "warmth") return isOffice ? (officePrestigeMap[b.id] ?? 0) - (officePrestigeMap[a.id] ?? 0) : b.warmth - a.warmth;
       if (sortBy === "seats") {
         return (tableStats.get(b.id)?.used ?? 0) - (tableStats.get(a.id)?.used ?? 0);
       }
       return tableNum(a.id) - tableNum(b.id);
     });
-  }, [wedding.tables, tableStats, conflictTables, filter, sortBy]);
+  }, [wedding.tables, tableStats, conflictTables, filter, sortBy, isOffice, tableUnits, officeSectionMap, officeRoles, officeLateIds, officePrestigeMap]);
 
   const maxZoneTables = Math.max(1, ...summary.zones.map((z) => z.tables));
   const broken = cur?.violations?.length ?? 0;
@@ -217,7 +276,9 @@ export default function Dashboard({
       <div className="dash-head">
         <div>
           <h2 className="dash-title">{theme.isWedding ? t("dashTitle") : `${theme.label} seating dashboard`}</h2>
-          <p className="dash-sub">{t("dashSubtitle")}</p>
+          <p className="dash-sub">
+            {isOffice ? "Corporate hierarchy, VIP seating priority & Late RSVP status." : t("dashSubtitle")}
+          </p>
         </div>
         {!hasPlan && (
           <div className="dash-head-actions">
@@ -237,13 +298,26 @@ export default function Dashboard({
         </div>
       )}
 
+      {hasPlan && cur.metrics && (
+        <div className="engine-metrics-strip" role="region" aria-label="Optimisation engine telemetry">
+          <span><strong>Strategy:</strong> {cur.metrics.theme}</span>
+          <span><strong>Algorithm:</strong> {cur.metrics.algorithm}</span>
+          <span><strong>Score:</strong> {cur.metrics.score} / 100</span>
+          <span><strong>Time:</strong> {cur.metrics.seconds}s</span>
+          <span><strong>Iterations:</strong> {cur.metrics.iterations}</span>
+          <span><strong>Violations:</strong> {cur.metrics.violation_count}</span>
+        </div>
+      )}
+
       {/* 4 KPI cards */}
       <section className="dash-kpis">
         <div className="kpi-card kpi-sindoor">
-          <span className="kpi-label">{t("kpiTotalGuests")}</span>
+          <span className="kpi-label">{isOffice ? "Corporate attendees" : t("kpiTotalGuests")}</span>
           <strong className="kpi-value">{summary.totalGuests}</strong>
           <span className="kpi-meta">
-            {t("familiesCount", { n: summary.familyUnits })} · {t("friendsGroupsCount", { n: summary.friendUnits })}
+            {isOffice
+              ? `${officeStats?.vipTotal ?? 0} executives / VIP / clients · ${officeLateIds.size} Late RSVP`
+              : `${t("familiesCount", { n: summary.familyUnits })} · ${t("friendsGroupsCount", { n: summary.friendUnits })}`}
           </span>
         </div>
 
@@ -258,17 +332,35 @@ export default function Dashboard({
           </span>
         </div>
 
-        <div className="kpi-card kpi-teal">
-          <span className="kpi-label">{t("kpiElderlyWarmth")}</span>
-          <strong className="kpi-value">{hasPlan && elderlyAvg != null ? elderlyAvg : "—"}</strong>
-          <span className="kpi-meta">
-            {hasPlan && elderlyAvg != null
-              ? elderlyAvg >= threshold
-                ? t("kpiAboveMin", { d: (elderlyAvg - threshold).toFixed(1) })
-                : t("kpiNeedsReview")
-              : `${t("elderlyMinLine", { min: threshold })}`}
-          </span>
-        </div>
+        {isConcert ? (
+          <div className="kpi-card kpi-teal">
+            <span className="kpi-label">Tier compliance</span>
+            <strong className="kpi-value">
+              {hasPlan && scMode === "concert" ? `${cur.scorecard.soft_scores.tier_compliance}%` : "—"}
+            </strong>
+            <span className="kpi-meta">High / Medium / Low sections</span>
+          </div>
+        ) : isOffice ? (
+          <div className="kpi-card kpi-teal">
+            <span className="kpi-label">Chairman prestige</span>
+            <strong className="kpi-value">
+              {hasPlan && scMode === "office" ? cur.scorecard.soft_scores.chairman_prestige : "—"}
+            </strong>
+            <span className="kpi-meta">Hierarchy-first allocation</span>
+          </div>
+        ) : (
+          <div className="kpi-card kpi-teal">
+            <span className="kpi-label">{t("kpiElderlyWarmth")}</span>
+            <strong className="kpi-value">{hasPlan && elderlyAvg != null ? elderlyAvg : "—"}</strong>
+            <span className="kpi-meta">
+              {hasPlan && elderlyAvg != null
+                ? elderlyAvg >= threshold
+                  ? t("kpiAboveMin", { d: (elderlyAvg - threshold).toFixed(1) })
+                  : t("kpiNeedsReview")
+                : `${t("elderlyMinLine", { min: threshold })}`}
+            </span>
+          </div>
+        )}
 
         <div className={`kpi-card ${hasPlan ? (broken ? "kpi-bad" : "kpi-sage") : "kpi-neutral"}`}>
           <span className="kpi-label">{t("kpiRulesHealth")}</span>
@@ -276,13 +368,41 @@ export default function Dashboard({
             {hasPlan ? (broken ? t("brokenRules", { n: broken }) : t("allMet")) : t("kpiAwaitingPlan")}
           </strong>
           <span className="kpi-meta">
-            {t("elderlyCount", { n: summary.elderly })} · {t("wheelchairCount", { n: summary.wheelchair })}
+            {isConcert
+              ? "No heating · No elderly bias"
+              : isOffice
+              ? "No elderly bias · VIP priority"
+              : `${t("elderlyCount", { n: summary.elderly })} · ${t("wheelchairCount", { n: summary.wheelchair })}`}
           </span>
         </div>
       </section>
 
       {/* 2-column charts */}
       <section className="dash-grid">
+        {isOffice ? (
+          <div className="dash-card">
+            <div className="dash-card-head">
+              <h3>Corporate seating sections</h3>
+              <span className="micro-note">Front-to-rear priority</span>
+            </div>
+            <div className="office-sec-list">
+              {["Front Row", "Second Row", "Middle Section", "Rear Section"].map((sec) => {
+                const meta = OFFICE_SECTION_META[sec];
+                const cnt = officeStats?.sections[sec] ?? 0;
+                const pct = summary.totalGuests ? Math.round((cnt / summary.totalGuests) * 100) : 0;
+                return (
+                  <div key={sec} className="office-sec-row">
+                    <div>
+                      <strong><i style={{ background: meta.bg }} />{sec}</strong>
+                      <span>{meta.desc}</span>
+                    </div>
+                    <strong>{cnt} ({pct}%)</strong>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
         <div className="dash-card">
           <div className="dash-card-head">
             <h3>
@@ -328,7 +448,9 @@ export default function Dashboard({
             </div>
           </div>
         </div>
+        )}
 
+        {!isConcert && !isOffice && (
         <div className="dash-card">
           <div className="dash-card-head">
             <h3>{t("warmthByGroup")}</h3>
@@ -357,109 +479,229 @@ export default function Dashboard({
               : `${wedding.hall.name} · ${wedding.hall.width} m × ${wedding.hall.height} m`}
           </div>
         </div>
+        )}
 
-        {/* Warmth zone distribution */}
-        <div className="dash-card">
-          <div className="dash-card-head">
-            <h3>{t("warmthZonesTitle")}</h3>
-            <span className="micro-note">{t("tablesCount", { n: wedding.tables.length })}</span>
-          </div>
-          <div className="zone-bars">
-            {summary.zones.map((z) => (
-              <div key={z.key} className="zone-col">
-                <span className="zone-count">{z.tables}</span>
-                <div className="zone-track">
-                  <div
-                    className="zone-fill"
-                    style={{
-                      height: `${Math.max(z.tables ? 8 : 0, (z.tables / maxZoneTables) * 100)}%`,
-                      background: z.color,
-                    }}
-                  />
+        {/* Warmth zone distribution (Wedding / Banquet ONLY) */}
+        {!isConcert && !isOffice && (
+          <div className="dash-card">
+            <div className="dash-card-head">
+              <h3>{t("warmthZonesTitle")}</h3>
+              <span className="micro-note">{t("tablesCount", { n: wedding.tables.length })}</span>
+            </div>
+            <div className="zone-bars">
+              {summary.zones.map((z) => (
+                <div key={z.key} className="zone-col">
+                  <span className="zone-count">{z.tables}</span>
+                  <div className="zone-track">
+                    <div
+                      className="zone-fill"
+                      style={{
+                        height: `${Math.max(z.tables ? 8 : 0, (z.tables / maxZoneTables) * 100)}%`,
+                        background: z.color,
+                      }}
+                    />
+                  </div>
+                  <strong className="zone-name">{z.label}</strong>
+                  <span className="zone-sub">{z.range}</span>
+                  {hasPlan && <span className="zone-guests">{t("guestsCount", { n: z.guests })}</span>}
                 </div>
-                <strong className="zone-name">{z.label}</strong>
-                <span className="zone-sub">{z.range}</span>
-                {hasPlan && <span className="zone-guests">{t("guestsCount", { n: z.guests })}</span>}
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* Special care & safety checklist */}
-        <div className="dash-card">
-          <div className="dash-card-head">
-            <h3>{t("careReadinessTitle")}</h3>
-            <span className="micro-note">{wedding.hall.name}</span>
-          </div>
-          <ul className="care-list">
-            <li className="care-item">
-              <span className="care-dot warm" />
-              <div>
-                <strong>{t("elderlyCount", { n: summary.elderly })}</strong>
-                <p>
-                  {hasPlan
-                    ? `${summary.elderlyWarmOk}/${summary.elderly} · ${t("allElderlyWarm")}`
-                    : t("elderlyMinLine", { min: threshold })}
-                </p>
-              </div>
-            </li>
-            <li className="care-item">
-              <span className="care-dot wc" />
-              <div>
-                <strong>{t("wheelchairCount", { n: summary.wheelchair })}</strong>
-                <p>
-                  {hasPlan
-                    ? `${summary.wcAccessOk}/${summary.wheelchair} · ${t("clearanceReserved", { n: summary.clearanceSeats })}`
-                    : t("clearanceReserved", { n: summary.clearanceSeats })}
-                </p>
-              </div>
-            </li>
-            <li className="care-item">
-              <span className="care-dot apart" />
-              <div>
-                <strong>{t("keepApartPairs")} ({conflictPairs.length})</strong>
-                <div className="care-pairs">
-                  {conflictPairs.map((p) => (
-                    <span key={p.id} className="care-pair-chip">
-                      {p.guestA} ≠ {p.guestB}
-                      {hasPlan && p.tableA && p.tableB && (
-                        <>
-                          {" ("}
-                          <button type="button" className="text-link" onClick={() => onOpenTable(p.tableA)}>
-                            T{tableNum(p.tableA)}
-                          </button>
-                          {" / "}
-                          <button type="button" className="text-link" onClick={() => onOpenTable(p.tableB)}>
-                            T{tableNum(p.tableB)}
-                          </button>
-                          {")"}
-                        </>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </li>
-            {hasMandap && (
+        {/* Special care & safety checklist (Wedding / Banquet ONLY) */}
+        {!isConcert && !isOffice && (
+          <div className="dash-card">
+            <div className="dash-card-head">
+              <h3>{t("careReadinessTitle")}</h3>
+              <span className="micro-note">{wedding.hall.name}</span>
+            </div>
+            <ul className="care-list">
               <li className="care-item">
-                <span className="care-dot sage" />
+                <span className="care-dot warm" />
                 <div>
-                  <strong>{wedding.hall.width} m × {wedding.hall.height} m</strong>
+                  <strong>{t("elderlyCount", { n: summary.elderly })}</strong>
                   <p>
-                    {t("amenitiesSummary", {
-                      h: wedding.heaters.length,
-                      b: wedding.buffets?.length ?? 0,
-                    })}
+                    {hasPlan
+                      ? `${summary.elderlyWarmOk}/${summary.elderly} · ${t("allElderlyWarm")}`
+                      : t("elderlyMinLine", { min: threshold })}
                   </p>
                 </div>
               </li>
-            )}
-          </ul>
-        </div>
+              <li className="care-item">
+                <span className="care-dot wc" />
+                <div>
+                  <strong>{t("wheelchairCount", { n: summary.wheelchair })}</strong>
+                  <p>
+                    {hasPlan
+                      ? `${summary.wcAccessOk}/${summary.wheelchair} · ${t("clearanceReserved", { n: summary.clearanceSeats })}`
+                      : t("clearanceReserved", { n: summary.clearanceSeats })}
+                  </p>
+                </div>
+              </li>
+              <li className="care-item">
+                <span className="care-dot apart" />
+                <div>
+                  <strong>{t("keepApartPairs")} ({conflictPairs.length})</strong>
+                  <div className="care-pairs">
+                    {conflictPairs.map((p) => (
+                      <span key={p.id} className="care-pair-chip">
+                        {p.guestA} ≠ {p.guestB}
+                        {hasPlan && p.tableA && p.tableB && (
+                          <>
+                            {" ("}
+                            <button type="button" className="text-link" onClick={() => onOpenTable(p.tableA)}>
+                              T{tableNum(p.tableA)}
+                            </button>
+                            {" / "}
+                            <button type="button" className="text-link" onClick={() => onOpenTable(p.tableB)}>
+                              T{tableNum(p.tableB)}
+                            </button>
+                            {")"}
+                          </>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </li>
+              {hasMandap && (
+                <li className="care-item">
+                  <span className="care-dot sage" />
+                  <div>
+                    <strong>{wedding.hall.width} m × {wedding.hall.height} m</strong>
+                    <p>
+                      {t("amenitiesSummary", {
+                        h: wedding.heaters.length,
+                        b: wedding.buffets?.length ?? 0,
+                      })}
+                    </p>
+                  </div>
+                </li>
+              )}
+            </ul>
+          </div>
+        )}
       </section>
 
-      {/* Hard Constraints & Soft Preferences Optimization Scorecard */}
-      {hasPlan && cur.scorecard && (
+      {/* Dedicated Concert / Office Scorecards */}
+      {hasPlan && cur.scorecard && cur.scorecard.mode === "concert" && (
+        <section className="dash-grid">
+          <div className="dash-card">
+            <div className="dash-card-head">
+              <h3>Concert payment-tier rules</h3>
+              <span className={`stat-pill ${cur.scorecard.hard_ok ? "good" : "bad"}`}>
+                {cur.scorecard.hard_ok ? "All enforced" : "Violation"}
+              </span>
+            </div>
+            <ul className="hc-grid">
+              {[
+                ["All guests seated", cur.scorecard.hard_constraints.all_seated],
+                ["Table capacity", cur.scorecard.hard_constraints.capacity_ok],
+                ["One seat per guest", cur.scorecard.hard_constraints.one_seat_per_guest],
+                ["Strict tier match", cur.scorecard.hard_constraints.tier_matched],
+                ["No heating active", cur.scorecard.hard_constraints.no_heating_active],
+                ["No elderly bias", cur.scorecard.hard_constraints.no_elderly_bias],
+              ].map(([label, ok]) => (
+                <li key={label} className={ok ? "hc-ok" : "hc-bad"}>
+                  <i aria-hidden="true">{ok ? "✓" : "✕"}</i>
+                  <span>{label}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="role-pills">
+              <span className="role-pill"><span>Section 1 · High / VIP</span><strong>{cur.scorecard.tier_counts.high}</strong></span>
+              <span className="role-pill"><span>Section 2 · Medium</span><strong>{cur.scorecard.tier_counts.medium}</strong></span>
+              <span className="role-pill"><span>Section 3 · Low</span><strong>{cur.scorecard.tier_counts.low}</strong></span>
+            </div>
+          </div>
+
+          <div className="dash-card">
+            <div className="dash-card-head">
+              <h3>Stage visibility by section</h3>
+              <span className="score-pill">{cur.scorecard.soft_scores.overall} / 100</span>
+            </div>
+            <div className="dash-warm-list">
+              {[
+                ["Section 1 (High)", cur.scorecard.soft_scores.high_visibility, "#6d2d6e"],
+                ["Section 2 (Med)", cur.scorecard.soft_scores.medium_visibility, "#b8557c"],
+                ["Section 3 (Low)", cur.scorecard.soft_scores.low_visibility, "#6e7fa3"],
+                ["Tier compliance", cur.scorecard.soft_scores.tier_compliance, "#25704c"],
+              ].map(([lbl, val, col]) => (
+                <div className="dash-warm-row" key={lbl}>
+                  <span className="dw-label">{lbl}</span>
+                  <span className="dw-track">
+                    <span className="dw-fill" style={{ width: `${Math.max(4, Math.min(100, val))}%`, background: col }} />
+                  </span>
+                  <strong className="dw-val">{val}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {hasPlan && cur.scorecard && cur.scorecard.mode === "office" && (
+        <section className="dash-grid">
+          <div className="dash-card">
+            <div className="dash-card-head">
+              <h3>Office hierarchy rules</h3>
+              <span className={`stat-pill ${cur.scorecard.hard_ok ? "good" : "bad"}`}>
+                {cur.scorecard.hard_ok ? "All enforced" : "Violation"}
+              </span>
+            </div>
+            <ul className="hc-grid">
+              {[
+                ["All guests seated", cur.scorecard.hard_constraints.all_seated],
+                ["Table capacity", cur.scorecard.hard_constraints.capacity_ok],
+                ["One seat per guest", cur.scorecard.hard_constraints.one_seat_per_guest],
+                ["No VIP conflicts", cur.scorecard.hard_constraints.no_vip_conflicts],
+                ["No elderly bias", cur.scorecard.hard_constraints.no_elderly_bias],
+              ].map(([label, ok]) => (
+                <li key={label} className={ok ? "hc-ok" : "hc-bad"}>
+                  <i aria-hidden="true">{ok ? "✓" : "✕"}</i>
+                  <span>{label}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="role-pills">
+              {OFFICE_CATEGORIES.map((c) => (
+                <span key={c.id} className="role-pill">
+                  <span>{c.label}</span>
+                  <strong>{cur.scorecard.hierarchy_counts[c.id] ?? 0}</strong>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="dash-card">
+            <div className="dash-card-head">
+              <h3>Prestige & visibility score</h3>
+              <span className="score-pill">{cur.scorecard.soft_scores.overall} / 100</span>
+            </div>
+            <div className="dash-warm-list">
+              {[
+                ["Chairman prestige", cur.scorecard.soft_scores.chairman_prestige, "#1b436e"],
+                ["Executive view", cur.scorecard.soft_scores.executive_visibility, "#2d6596"],
+                ["VIP priority", cur.scorecard.soft_scores.vip_priority, "#227a72"],
+                ["Attendee average", cur.scorecard.soft_scores.attendee_average, "#6d7f92"],
+              ].map(([lbl, val, col]) => (
+                <div className="dash-warm-row" key={lbl}>
+                  <span className="dw-label">{lbl}</span>
+                  <span className="dw-track">
+                    <span className="dw-fill" style={{ width: `${Math.max(4, Math.min(100, val))}%`, background: col }} />
+                  </span>
+                  <strong className="dw-val">{val}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Wedding / Banquet Hard Constraints & Soft Preferences Optimization Scorecard */}
+      {hasPlan && cur.scorecard && !isConcert && !isOffice && (
         <section className="dash-grid">
           <div className="dash-card">
             <div className="dash-card-head">
@@ -541,13 +783,24 @@ export default function Dashboard({
           </div>
           <div className="dash-table-controls">
             <div className="lens-group">
-              {[
-                ["all", t("lensAll")],
-                ["occupied", t("filterOccupied")],
-                ["empty", t("filterEmpty")],
-                ["accessible", t("accessible")],
-                ["conflicts", t("lensKeepApart")],
-              ].map(([id, lbl]) => (
+              {(isOffice
+                ? [
+                    ["all", "All"],
+                    ["front", "Front Row"],
+                    ["second", "Second Row"],
+                    ["middle", "Middle"],
+                    ["rear", "Rear"],
+                    ["vip", "VIP / Exec"],
+                    ["late", "Late RSVP"],
+                  ]
+                : [
+                    ["all", t("lensAll")],
+                    ["occupied", t("filterOccupied")],
+                    ["empty", t("filterEmpty")],
+                    ["accessible", t("accessible")],
+                    ["conflicts", t("lensKeepApart")],
+                  ]
+              ).map(([id, lbl]) => (
                 <button
                   key={id}
                   type="button"
@@ -565,7 +818,7 @@ export default function Dashboard({
               aria-label="Sort tables"
             >
               <option value="number">{t("sortTable")}</option>
-              <option value="warmth">{t("sortWarmth")}</option>
+              <option value="warmth">{isOffice ? "Sort by prestige" : t("sortWarmth")}</option>
               <option value="seats">{t("sortSeats")}</option>
             </select>
           </div>
@@ -577,7 +830,7 @@ export default function Dashboard({
               <tr>
                 <th>{t("colTable")}</th>
                 <th>{t("colZone")}</th>
-                <th>{t("colWarmth")}</th>
+                <th>{isConcert ? "Section / Tier" : isOffice ? "Prestige" : t("colWarmth")}</th>
                 <th>{t("colOccupancy")}</th>
                 <th>{t("colFlags")}</th>
                 <th>{t("colGroups")}</th>
@@ -587,14 +840,19 @@ export default function Dashboard({
               {rows.map((tb) => {
                 const st = tableStats.get(tb.id);
                 const units = tableUnits.get(tb.id) ?? [];
-                const clearance = units.reduce((n, u) => n + u.wheelchair * lostPerWc, 0);
-                const free = Math.max(0, tb.capacity - (st?.groom ?? 0) - (st?.bride ?? 0) - clearance);
+                const clearance = isConcert || isOffice ? 0 : units.reduce((n, u) => n + u.wheelchair * lostPerWc, 0);
+                const occCount = isConcert || isOffice ? st?.guests ?? 0 : st?.used ?? 0;
+                const free = Math.max(0, tb.capacity - occCount);
+                const cSt = isConcert ? CONCERT_TIER_STYLE[concertTierMap[tb.id] || "low"] : null;
+                const oP = isOffice ? officePrestigeMap[tb.id] ?? 50 : null;
+                const bBg = isConcert ? cSt.bg : isOffice ? officePrestigeColor(oP) : warmthColor(tb.warmth);
+                const bFg = isConcert ? cSt.fg : isOffice ? officePrestigeText(oP) : textOn(tb.warmth);
                 return (
                   <tr key={tb.id} onClick={() => onOpenTable(tb.id)}>
                     <td>
                       <span
                         className="dt-badge"
-                        style={{ background: warmthColor(tb.warmth), color: textOn(tb.warmth) }}
+                        style={{ background: bBg, color: bFg }}
                       >
                         {tableNum(tb.id)}
                       </span>
@@ -605,10 +863,22 @@ export default function Dashboard({
                         : `(${Math.round(tb.x)}m, ${Math.round(tb.y)}m)`}
                     </td>
                     <td>
-                      <span className="dt-warm">
-                        <strong>{Math.round(tb.warmth)}</strong>
-                        <span>{locWarmth(tb.warmth, t)}</span>
-                      </span>
+                      {isConcert ? (
+                        <span className="dt-warm">
+                          <strong>{cSt.section}</strong>
+                          <span>{cSt.label}</span>
+                        </span>
+                      ) : isOffice ? (
+                        <span className="dt-warm">
+                          <strong>{officeSectionMap[tb.id] || "—"}</strong>
+                          <span>Prestige {Math.round(oP)}</span>
+                        </span>
+                      ) : (
+                        <span className="dt-warm">
+                          <strong>{Math.round(tb.warmth)}</strong>
+                          <span>{locWarmth(tb.warmth, t)}</span>
+                        </span>
+                      )}
                     </td>
                     <td>
                       <div className="dt-occ">
@@ -626,14 +896,16 @@ export default function Dashboard({
                           {clearance > 0 && <span className="sb clear" style={{ flex: clearance }} />}
                           {free > 0 && <span className="sb free" style={{ flex: free }} />}
                         </div>
-                        <span className="dt-occ-num">{st?.used ?? 0}/{tb.capacity}</span>
+                        <span className="dt-occ-num">{occCount}/{tb.capacity}</span>
                       </div>
                     </td>
                     <td>
                       <div className="dt-flags">
-                        {tb.accessible && <em className="mini-tag wc">{t("accessible")}</em>}
-                        {(st?.elderly ?? 0) > 0 && <em className="mini-tag elder">{t("elderlyTag")}</em>}
-                        {conflictTables.has(tb.id) && <em className="mini-tag apart">{t("lensKeepApart")}</em>}
+                        {isOffice && units.some((u) => officeLateIds.has(u.id)) && <em className="mini-tag vip">Late RSVP</em>}
+                        {isOffice && units.some((u) => (officeRoles[u.id]?.rank ?? 0) >= 4) && <em className="mini-tag role-grandparent">Front VIP</em>}
+                        {!isConcert && !isOffice && tb.accessible && <em className="mini-tag wc">{t("accessible")}</em>}
+                        {!isConcert && !isOffice && (st?.elderly ?? 0) > 0 && <em className="mini-tag elder">{t("elderlyTag")}</em>}
+                        {!isConcert && !isOffice && conflictTables.has(tb.id) && <em className="mini-tag apart">{t("lensKeepApart")}</em>}
                       </div>
                     </td>
                     <td className="dt-groups">
