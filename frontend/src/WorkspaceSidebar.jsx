@@ -1,5 +1,30 @@
 import React from "react";
 import { THEMES } from "./themes.jsx";
+import { useI18n } from "./i18n.jsx";
+
+const SB_I18N = {
+  kn: {
+    brand: "ಈವೆಂಟ್ ಸೀಟಿಂಗ್",
+    workspaceSuffix: "ವರ್ಕ್‌ಸ್ಪೇಸ್",
+    activeTheme: "ಸಕ್ರಿಯ ಥೀಮ್",
+    mainNav: "ಮುಖ್ಯ ನ್ಯಾವಿಗೇಷನ್",
+    guestMgmt: "ಅತಿಥಿ ನಿರ್ವಹಣೆ",
+    layoutSettings: "ಲೇಔಟ್ ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+    dashboard: "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
+    floor_plan: "ಫ್ಲೋರ್ ಪ್ಲಾನ್",
+    registration: "ನೋಂದಣಿ",
+    guest_list: "ಅತಿಥಿ ಪಟ್ಟಿ",
+    allocation: "ಮಾಕ್ ಹಂಚಿಕೆ",
+    late_rsvp: "ತಡ RSVP / ಮರುಹಂಚಿಕೆ",
+    layout_builder: "ಲೇಔಟ್ ಬಿಲ್ಡರ್",
+    settings: "ಈವೆಂಟ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+    home: "ಸ್ವಾಗತ ಪುಟ",
+    themeWedding: "ಮದುವೆ",
+    themeOffice: "ಕಚೇರಿ",
+    themeConcert: "ಕಾನ್ಸರ್ಟ್",
+    themeBanquet: "ಬ್ಯಾಂಕ್ವೆಟ್",
+  },
+};
 
 function NavIcon({ name }) {
   const props = { width: 17, height: 17, viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
@@ -93,7 +118,7 @@ const NAV_GROUPS = [
     items: [
       { id: "registration", label: "Registration" },
       { id: "guest_list", label: "Guest List" },
-      { id: "allocation", label: "Seating Allocation" },
+      { id: "allocation", label: "Mock Allocation" },
       { id: "late_rsvp", label: "Late RSVP / Reallocation" },
     ],
   },
@@ -117,6 +142,25 @@ export default function WorkspaceSidebar({
   onBackHome,
   hasPendingProposal = false,
 }) {
+  const { lang } = useI18n();
+  const s = SB_I18N[lang] || null;
+  const themeLbl = (th) => {
+    if (!s) return th.label;
+    if (th.id === "wedding") return s.themeWedding;
+    if (th.id === "corporate") return s.themeOffice;
+    if (th.id === "concert") return s.themeConcert;
+    if (th.id === "festive") return s.themeBanquet;
+    return th.label;
+  };
+  const groupLbl = (lbl) => {
+    if (!s) return lbl;
+    if (lbl === "Main Navigation") return s.mainNav;
+    if (lbl === "Guest Management") return s.guestMgmt;
+    if (lbl === "Layout and Settings") return s.layoutSettings;
+    return lbl;
+  };
+  const itemLbl = (item) => (s && s[item.id]) || item.label;
+
   return (
     <aside className={`ws-sidebar${collapsed ? " collapsed" : ""}`} aria-label="Event workspace navigation">
       <div className="ws-sb-top">
@@ -124,15 +168,16 @@ export default function WorkspaceSidebar({
           type="button"
           className="ws-sb-brand"
           onClick={onBackHome}
-          title="Back to Welcome Page"
+          title={s ? s.home : "Back to Welcome Page"}
         >
-          <span className="ws-sb-logo" style={{ background: theme.swatch }} aria-hidden="true">
-            {theme.label[0]}
-          </span>
-          {!collapsed && (
+          {collapsed ? (
+            <span className="ws-sb-logo" style={{ background: theme.swatch }} aria-hidden="true">
+              {theme.label[0]}
+            </span>
+          ) : (
             <span className="ws-sb-brand-txt">
-              <strong>Event Seating</strong>
-              <small>{theme.label} Workspace</small>
+              <img src="/logo.png" alt="CooLAce" className="ws-sb-logo-img" />
+              <small>{themeLbl(theme)} {s ? s.workspaceSuffix : "Workspace"}</small>
             </span>
           )}
         </button>
@@ -152,7 +197,7 @@ export default function WorkspaceSidebar({
 
       {!collapsed && (
         <div className="ws-sb-theme-box">
-          <span className="ws-sb-kicker">Active Theme</span>
+          <span className="ws-sb-kicker">{s ? s.activeTheme : "Active Theme"}</span>
           <div className="ws-sb-theme-row">
             <i className="theme-dot" style={{ background: theme.swatch }} aria-hidden="true" />
             <select
@@ -161,7 +206,7 @@ export default function WorkspaceSidebar({
               aria-label="Switch active theme"
             >
               {THEMES.map((th) => (
-                <option key={th.id} value={th.id}>{th.label}</option>
+                <option key={th.id} value={th.id}>{themeLbl(th)}</option>
               ))}
             </select>
           </div>
@@ -171,26 +216,34 @@ export default function WorkspaceSidebar({
       <nav className="ws-sb-nav">
         {NAV_GROUPS.map((group) => (
           <div key={group.label} className="ws-sb-group">
-            {!collapsed && <div className="ws-sb-group-lbl">{group.label}</div>}
-            {group.items.map((item) => {
-              const active = activePage === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`ws-sb-item${active ? " active" : ""}`}
-                  onClick={() => onSelectPage(item.id)}
-                  title={collapsed ? item.label : undefined}
-                  aria-current={active ? "page" : undefined}
-                >
-                  <NavIcon name={item.id} />
-                  {!collapsed && <span className="ws-sb-item-lbl">{item.label}</span>}
-                  {item.id === "late_rsvp" && hasPendingProposal && (
-                    <i className="ws-sb-dot" aria-label="Pending proposal" />
-                  )}
-                </button>
-              );
-            })}
+            {!collapsed && <div className="ws-sb-group-lbl">{groupLbl(group.label)}</div>}
+            {group.items
+              .filter((item) => !(themeId === "concert" && item.id === "late_rsvp"))
+              .map((item) => {
+                const active = activePage === item.id || (themeId === "concert" && item.id === "allocation" && activePage === "late_rsvp");
+                const label = themeId === "concert" && item.id === "floor_plan"
+                  ? "Seat Allocation"
+                  : item.id === "allocation"
+                  ? (s ? s.allocation : "Mock Allocation")
+                  : itemLbl(item);
+                const showDot = hasPendingProposal && (themeId === "concert" ? item.id === "allocation" : item.id === "late_rsvp");
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`ws-sb-item${active ? " active" : ""}`}
+                    onClick={() => onSelectPage(item.id)}
+                    title={collapsed ? label : undefined}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    <NavIcon name={item.id} />
+                    {!collapsed && <span className="ws-sb-item-lbl">{label}</span>}
+                    {showDot && (
+                      <i className="ws-sb-dot" aria-label="Pending proposal" />
+                    )}
+                  </button>
+                );
+              })}
           </div>
         ))}
       </nav>
@@ -200,10 +253,10 @@ export default function WorkspaceSidebar({
           type="button"
           className="ws-sb-item ws-sb-home"
           onClick={onBackHome}
-          title={collapsed ? "Welcome Page" : undefined}
+          title={collapsed ? (s ? s.home : "Welcome Page") : undefined}
         >
           <NavIcon name="home" />
-          {!collapsed && <span className="ws-sb-item-lbl">Welcome Page</span>}
+          {!collapsed && <span className="ws-sb-item-lbl">{s ? s.home : "Welcome Page"}</span>}
         </button>
       </div>
     </aside>

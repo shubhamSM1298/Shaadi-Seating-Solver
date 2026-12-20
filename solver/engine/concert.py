@@ -8,8 +8,9 @@ Strictly payment-based & entitlement-preserving across 3 sections:
 ZERO heating, ZERO warmth, ZERO temperature, ZERO age/elderly,
 ZERO family/relationship, and ZERO corporate designation logic.
 """
+import math
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .base import ScoreWeights, SeatingMetrics, compute_total_score
 
@@ -70,6 +71,90 @@ def precompute_concert_seat_pools(
         seats.sort(key=lambda s: (s["row"], abs(s["col"] - mid_c), s["col"]))
         pools[sec["id"]] = seats
     return pools
+
+
+def compute_hall_view_rankings(
+    section_layout: Optional[List[Dict[str, Any]]] = None,
+    taken_seats: Optional[Set[str]] = None,
+) -> Dict[str, Any]:
+    """Compute physical stage-viewing score (0-100), distance (m), angle (°) & rank for every seat.
+
+    Models a continuous rectangular hall facing the front-centre Main Stage across all 3 sections:
+      - Stage distance y starts at 3.0 m in front of Section 1 Row 1.
+      - Row pitch = 1.45 m; cross-aisle between sections = 2.6 m; seat pitch = 0.95 m.
+      - Composite view score = 58% proximity + 32% centre sightline angle + 10% balanced stereo sweet-spot.
+    """
+    layout = section_layout or DEFAULT_SECTION_LAYOUT
+    taken = taken_seats or set()
+    all_seats: List[Dict[str, Any]] = []
+    y_cursor = 3.0
+    row_pitch = 1.45
+    aisle_gap = 2.6
+    seat_pitch = 0.95
+
+    max_rows_y = y_cursor + sum(s["rows"] * row_pitch for s in layout) + max(0, len(layout) - 1) * aisle_gap
+    for sec in layout:
+        rows = sec["rows"]
+        cols = sec["cols"]
+        mid_c = (cols + 1) / 2.0
+        for r in range(1, rows + 1):
+            y_m = y_cursor + (r - 1) * row_pitch
+            for c in range(1, cols + 1):
+                x_m = (c - mid_c) * seat_pitch
+                dist_m = math.hypot(x_m, y_m)
+                angle_deg = abs(math.degrees(math.atan2(abs(x_m), max(0.5, y_m))))
+                prox_score = max(0.0, 100.0 * (1.0 - (dist_m - 3.0) / max(1.0, max_rows_y - 3.0)))
+                angle_score = max(0.0, 100.0 * (1.0 - angle_deg / 68.0))
+                # Slight sweet-spot bonus for rows 2-3 dead centre (stereo balance + full stage frame)
+                sweet_spot = 100.0 * math.exp(-((dist_m - 5.2) ** 2) / 90.0)
+                score = round(min(100.0, 0.58 * prox_score + 0.32 * angle_score + 0.10 * sweet_spot), 1)
+                seat_code = f"{sec['prefix']}-R{r}-{c:02d}"
+                tier = (
+                    "Best View" if score >= 90
+                    else "Excellent" if score >= 76
+                    else "Good" if score >= 58
+                    else "Standard"
+                )
+                all_seats.append({
+                    "seat_number": seat_code,
+                    "section": sec["id"],
+                    "section_label": sec["label"],
+                    "row": r,
+                    "col": c,
+                    "distance_m": round(dist_m, 1),
+                    "angle_deg": round(angle_deg, 1),
+                    "view_score": score,
+                    "tier": tier,
+                    "available": seat_code not in taken,
+                })
+        y_cursor += rows * row_pitch + aisle_gap
+
+    # Overall hall ranking (highest view_score first)
+    all_seats.sort(key=lambda s: (-s["view_score"], s["distance_m"], s["angle_deg"]))
+    for idx, s in enumerate(all_seats, start=1):
+        s["hall_rank"] = idx
+
+    # Per-section ranking
+    by_sec_counter: Dict[str, int] = {}
+    for s in all_seats:
+        sec_id = s["section"]
+        by_sec_counter[sec_id] = by_sec_counter.get(sec_id, 0) + 1
+        s["section_rank"] = by_sec_counter[sec_id]
+
+    seat_views = {s["seat_number"]: s for s in all_seats}
+    open_sorted = [s for s in all_seats if s["available"]]
+    best_by_section_open: Dict[str, Optional[Dict[str, Any]]] = {}
+    for sec in layout:
+        sid = sec["id"]
+        best_by_section_open[sid] = next((s for s in open_sorted if s["section"] == sid), None)
+
+    return {
+        "seat_views": seat_views,
+        "best_overall_open": open_sorted[0] if open_sorted else None,
+        "best_by_section_open": best_by_section_open,
+        "top_open_seats": open_sorted[:5],
+        "formula": "58% stage proximity + 32% centre sightline angle + 10% acoustic sweet-spot",
+    }
 
 
 def _is_verified_paid(tk: Dict[str, Any]) -> bool:

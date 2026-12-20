@@ -1,10 +1,24 @@
 {
   "conflicts": [
     {
-      "guest_a": "G073",
-      "guest_b": "G019",
-      "family_a": "F019",
-      "family_b": "F004",
+      "guest_a": "G066",
+      "guest_b": "G028",
+      "family_a": "F020",
+      "family_b": "F008",
+      "rule": "different tables"
+    },
+    {
+      "guest_a": "G005",
+      "guest_b": "G085",
+      "family_a": "F002",
+      "family_b": "F024",
+      "rule": "different tables"
+    },
+    {
+      "guest_a": "G030",
+      "guest_b": "G080",
+      "family_a": "F009",
+      "family_b": "F023",
       "rule": "different tables"
     }
   ],

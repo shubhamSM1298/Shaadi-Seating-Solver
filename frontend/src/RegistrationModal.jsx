@@ -378,6 +378,7 @@ export default function RegistrationModal({ open, onClose, activeThemeId, onSync
       const res = await api.syncRegistrationToSolver(regTheme);
       setMsg(res.message);
       onSynced?.(regTheme, res);
+      onClose?.();
     } catch (e) {
       setErr(e.message);
     } finally {
@@ -960,7 +961,17 @@ export default function RegistrationModal({ open, onClose, activeThemeId, onSync
             {step < 5 ? (
               <button type="button" className="btn primary" onClick={() => setStep((s) => s + 1)}>Next →</button>
             ) : (
-              <button type="button" className="btn primary" disabled={saving} onClick={() => saveConfig(false)}>Save All</button>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={saving}
+                onClick={async () => {
+                  const ok = await saveConfig(false);
+                  if (ok) onClose?.();
+                }}
+              >
+                Save All
+              </button>
             )}
           </div>
         </div>

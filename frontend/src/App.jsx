@@ -48,7 +48,7 @@ function describeError(err, t) {
   }
   if (d && typeof d === "object") {
     return {
-      title: t("noValidPlan"),
+      title: d.status === "NO_DATA" ? "No data found" : d.status === "NO_TABLES" ? "No tables configured" : t("noValidPlan"),
       body: [d.message, ...(d.suggestions ?? [])].filter(Boolean).join(" ") || err.message,
     };
   }
@@ -81,11 +81,14 @@ export default function App() {
   // Dedicated independent Concert payment-based ticketing state
   const [concert, setConcert] = useState(null);
   const [selectedTicketId, setSelectedTicketId] = useState(null);
+  const [selectedOpenSeats, setSelectedOpenSeats] = useState([]);
   const [concertSecFilter, setConcertSecFilter] = useState("all");
   const [concertCatFilter, setConcertCatFilter] = useState("all");
   const [concertProposal, setConcertProposal] = useState(null);
   const [officeProposal, setOfficeProposal] = useState(null);
   const [toast, setToast] = useState(null);
+  const [pendingThemeSwitch, setPendingThemeSwitch] = useState(null);
+  const [confirmClearData, setConfirmClearData] = useState(false);
   // Interactive drag-and-drop floor plan editor state (Wedding / Office / Banquet)
   const [editMode, setEditMode] = useState(false);
   const [draftTables, setDraftTables] = useState(null);
@@ -302,8 +305,72 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
-  const handleEnterTheme = (tid) => {
-    setThemeId(tid);
+  const backendThemeKey = (tid) =>
+    tid === "corporate" ? "office" : tid === "festive" ? "banquet" : tid === "concert" ? "concert" : "wedding";
+
+  const performThemeSwitch = async (nextTid, quiet = false) => {
+    setBusy("busySeating");
+    setError(null);
+    try {
+      const oldLabel = theme.label;
+      const targetTheme = THEMES.find((th) => th.id === nextTid) || theme;
+      const res = await api.switchTheme(backendThemeKey(nextTid));
+      if (res?.wedding) setWedding(res.wedding);
+      if (res?.concert) setConcert(res.concert);
+      setThemeId(nextTid);
+      setSelected(null);
+      setSelectedTicketId(null);
+      setSelectedOpenSeats([]);
+      setDiff(null);
+      setOfficeProposal(null);
+      setConcertProposal(null);
+      setEditMode(false);
+      setDraftTables(null);
+      setDraftDims(null);
+      if (!quiet) {
+        setToast(`Saved ${oldLabel} data separately and switched to ${targetTheme.label}.`);
+      }
+    } catch (e) {
+      setError(describeError(e, t));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const requestSwitchTheme = (nextTid) => {
+    if (!nextTid || nextTid === themeId) return;
+    setPendingThemeSwitch(nextTid);
+  };
+
+  const handleConfirmSwitchTheme = async () => {
+    const nextTid = pendingThemeSwitch;
+    setPendingThemeSwitch(null);
+    if (nextTid) await performThemeSwitch(nextTid, false);
+  };
+
+  const handleClearThemeData = async () => {
+    setConfirmClearData(false);
+    setBusy("busyReset");
+    setError(null);
+    try {
+      const res = await api.reset(backendThemeKey(themeId));
+      if (res?.wedding) setWedding(res.wedding);
+      if (res?.concert) setConcert(res.concert);
+      resetView();
+      setSelectedTicketId(null);
+      setSelectedOpenSeats([]);
+      setConcertProposal(null);
+      setOfficeProposal(null);
+      setToast(`Cleared all ${theme.label} data. Other themes were not affected.`);
+    } catch (e) {
+      setError(describeError(e, t));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleEnterTheme = async (tid) => {
+    await performThemeSwitch(tid, true);
     setScreen("workspace");
     setWsPage("dashboard");
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -504,9 +571,39 @@ export default function App() {
   const draftSelected = editMode && draftTables && selected ? draftTables.find((tb) => tb.id === selected) : null;
 
   const pickConcertTicket = (ticketId) => {
+    setSelectedOpenSeats([]);
     setSelectedTicketId(ticketId);
     if (ticketId) {
       setTab("table");
+      if (wsPage !== "floor_plan") {
+        setWsPage("floor_plan");
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    }
+  };
+
+  const pickConcertOpenSeat = (seatCode, secId) => {
+    setSelectedTicketId(null);
+    setSelectedOpenSeats((prev) => {
+      if (prev.includes(seatCode)) {
+        return prev.filter((s) => s !== seatCode);
+      }
+      if (prev.length > 0 && concert?.view_analysis?.seat_views) {
+        const firstSec = concert.view_analysis.seat_views[prev[0]]?.section;
+        const nextSec = secId || concert.view_analysis.seat_views[seatCode]?.section;
+        if (firstSec && nextSec && firstSec !== nextSec) {
+          setToast("Please pick up to 4 seats in the same section (or click Clear all first).");
+          return prev;
+        }
+      }
+      if (prev.length >= 4) {
+        setToast("Maximum 4 seats per booking — remove a seat to pick another.");
+        return prev;
+      }
+      return [...prev, seatCode];
+    });
+    if (seatCode) {
+      setTab("rsvp");
       if (wsPage !== "floor_plan") {
         setWsPage("floor_plan");
         window.scrollTo({ top: 0, behavior: "instant" });
@@ -523,7 +620,7 @@ export default function App() {
         onToggleCollapse={() => setSbCollapsed((v) => !v)}
         theme={theme}
         themeId={themeId}
-        onChangeTheme={setThemeId}
+        onChangeTheme={requestSwitchTheme}
         onBackHome={() => {
           setScreen("welcome");
           window.scrollTo({ top: 0, behavior: "instant" });
@@ -548,7 +645,17 @@ export default function App() {
                 </>
               ) : (
                 <>
-                  <span>{!theme.isWedding && wedding.hall.id === "M" ? `${theme.label} Hall` : wedding.hall.name}</span>
+                  <span>
+                    {lang === "kn"
+                      ? wedding.hall.id === "B"
+                        ? "ಕೋರ್ಟ್‌ಯಾರ್ಡ್ ಹಾಲ್"
+                        : wedding.hall.id === "M" && theme.isWedding
+                        ? "ಮಂಟಪ ಹಾಲ್"
+                        : `${themeId === "corporate" ? "ಕಚೇರಿ" : themeId === "concert" ? "ಕಾನ್ಸರ್ಟ್" : themeId === "festive" ? "ಬ್ಯಾಂಕ್ವೆಟ್" : theme.label} ಹಾಲ್`
+                      : !theme.isWedding && wedding.hall.id === "M"
+                      ? `${theme.label} Hall`
+                      : wedding.hall.name}
+                  </span>
                   <i className="dot" aria-hidden="true" />
                   <span>{t("tablesCount", { n: wedding.tables.length })}</span>
                   <i className="dot" aria-hidden="true" />
@@ -566,47 +673,27 @@ export default function App() {
           </div>
 
           <div className="masthead-actions">
-            <ThemePicker themeId={themeId} setThemeId={setThemeId} current={theme} />
+            <ThemePicker themeId={themeId} setThemeId={requestSwitchTheme} current={theme} />
             <LanguagePicker lang={lang} setLang={setLang} />
-            <button
-              type="button"
-              className="btn ghost"
-              disabled={Boolean(busy)}
-              onClick={() => setRegOpen(true)}
-            >
-              Register Guests
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              disabled={Boolean(busy)}
-              onClick={() =>
-                isConcert
-                  ? actConcert("busySeating", () => api.allocateConcertTickets())
-                  : act("busySeating", () => api.solve({ time_limit: 8, mode: activeMode }), resetView)
-              }
-            >
-              {isConcert ? "Allocate by payment" : hasPlan ? t("reseatHall") : t("seatEveryone")}
-            </button>
+            {!(wsPage === "allocation" || (isConcert && wsPage === "late_rsvp")) && (
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={Boolean(busy)}
+                onClick={() => openReg(false)}
+              >
+                {lang === "kn" ? "ನೋಂದಣಿ" : "Register Guests"}
+              </button>
+            )}
             {!isConcert && (
-              <>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  disabled={Boolean(busy) || history.length < 2}
-                  onClick={() => act("busyUndo", () => api.undo(), () => setDiff(null))}
-                >
-                  {t("undo")}
-                </button>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  disabled={Boolean(busy)}
-                  onClick={() => act("busyReset", () => api.reset(), resetView)}
-                >
-                  {t("reset")}
-                </button>
-              </>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={Boolean(busy) || history.length < 2}
+                onClick={() => act("busyUndo", () => api.undo(), () => setDiff(null))}
+              >
+                {t("undo")}
+              </button>
             )}
           </div>
         </header>
@@ -626,6 +713,7 @@ export default function App() {
               onSelectTicket={pickConcertTicket}
               onUpdate={handleUpdateConcertTicket}
               onReallocate={() => actConcert("busySeating", () => api.allocateConcertTickets())}
+              onClearData={() => setConfirmClearData(true)}
               busy={Boolean(busy)}
             />
           ) : (
@@ -635,6 +723,7 @@ export default function App() {
               onOpenTable={pickTable}
               onSeat={() => act("busySeating", () => api.solve({ time_limit: 8, mode: activeMode }), () => setDiff(null))}
               onOpenConfig={() => setModalOpen(true)}
+              onClearData={() => setConfirmClearData(true)}
               busy={Boolean(busy)}
             />
           )
@@ -681,22 +770,115 @@ export default function App() {
             onOpenReg={() => openReg(false)}
             onImportData={() => openReg(true)}
           />
-        ) : wsPage === "allocation" ? (
-          <AllocationPage
-            wedding={wedding}
-            concert={concert}
-            theme={theme}
-            busy={Boolean(busy)}
-            canUndo={history.length >= 2}
-            onRun={() =>
-              isConcert
-                ? actConcert("busySeating", () => api.allocateConcertTickets())
-                : act("busySeating", () => api.solve({ time_limit: 8, mode: activeMode }), resetView)
-            }
-            onUndo={() => act("busyUndo", () => api.undo(), () => setDiff(null))}
-            onReset={() => act("busyReset", () => api.reset(), resetView)}
-            onViewPlan={() => setWsPage("floor_plan")}
-          />
+        ) : (wsPage === "allocation" || (isConcert && wsPage === "late_rsvp")) ? (
+          <>
+            <AllocationPage
+              wedding={wedding}
+              concert={concert}
+              theme={theme}
+              busy={Boolean(busy)}
+              canUndo={history.length >= 2}
+              onRun={() =>
+                isConcert
+                  ? actConcert("busySeating", () => api.allocateConcertTickets())
+                  : act("busySeating", () => api.solve({ time_limit: 8, mode: activeMode }), resetView)
+              }
+              onMockConcert={
+                isConcert
+                  ? (body) =>
+                      actConcert("busySeating", async () => {
+                        const res = await api.mockConcertTickets(body);
+                        setSelectedOpenSeats([]);
+                        setSelectedTicketId(null);
+                        setConcertProposal(null);
+                        setToast(
+                          `Generated ${res?.tickets?.length ?? body.customer_count} mock concert customers (${res?.summary?.confirmed_seats ?? 0} seated)!`
+                        );
+                        return res;
+                      })
+                  : undefined
+              }
+              onMockGuests={
+                !isConcert
+                  ? ({ count, autoSolve }) =>
+                      act(
+                        "busySeating",
+                        async () => {
+                          const hallCode = wedding?.hall?.id || wedding?.meta?.hall || "M";
+                          const tablesCount = wedding?.tables?.length || (hallCode === "M" ? 40 : 50);
+                          const seatsPerTable = wedding?.tables?.[0]?.capacity || 10;
+                          const genRes = await api.generate({
+                            hall: hallCode,
+                            tables: tablesCount,
+                            seats_per_table: seatsPerTable,
+                            width: wedding?.hall?.width,
+                            height: wedding?.hall?.height,
+                            attending: count,
+                          });
+                          if (autoSolve) {
+                            const solved = await api.solve({ time_limit: 8, mode: activeMode });
+                            setToast(
+                              `Generated ${solved?.meta?.attending ?? count} mock ${isOffice ? "employees" : "guests"} and seated them!`
+                            );
+                            return solved;
+                          }
+                          setToast(`Generated ${genRes?.meta?.attending ?? count} mock ${isOffice ? "employees" : "guests"}!`);
+                          return genRes;
+                        },
+                        resetView
+                      )
+                  : undefined
+              }
+              onUndo={() => act("busyUndo", () => api.undo(), () => setDiff(null))}
+              onReset={() => act("busyReset", () => api.reset(), resetView)}
+              onViewPlan={() => setWsPage("floor_plan")}
+            />
+            {isConcert && (
+              <div className="ws-page-wrap" style={{ paddingTop: 0 }}>
+                <div className="ws-card ws-rsvp-card">
+                  <div className="ws-page-head" style={{ marginBottom: 14 }}>
+                    <div>
+                      <h3 style={{ margin: 0 }}>Seat Allocation &amp; Ticket Assignment</h3>
+                      <p style={{ margin: "4px 0 0", opacity: 0.78 }}>
+                        Book or reassign seats by payment tier, preview minimal-move proposals, and approve before applying.
+                      </p>
+                    </div>
+                    <button type="button" className="btn ghost" onClick={() => setWsPage("floor_plan")}>
+                      View Seat Allocation
+                    </button>
+                  </div>
+                  <ConcertBookingTab
+                    concert={concert}
+                    busy={Boolean(busy)}
+                    proposal={concertProposal}
+                    selectedOpenSeats={selectedOpenSeats}
+                    onRemoveOpenSeat={(code) => setSelectedOpenSeats((prev) => prev.filter((s) => s !== code))}
+                    onClearOpenSeats={() => setSelectedOpenSeats([])}
+                    onPropose={handleProposeConcertRsvp}
+                    onConfirmProposal={handleConfirmConcertRsvp}
+                    onCancelProposal={handleCancelConcertRsvp}
+                    onCreate={(body) =>
+                      actConcert("busySeating", async () => {
+                        const res = await api.createConcertTicket(body);
+                        const list = res?.created_tickets || (res?.created_ticket ? [res.created_ticket] : []);
+                        const seated = list.map((x) => x.seat_number).filter(Boolean);
+                        if (seated.length > 0) {
+                          setToast(
+                            seated.length === 1
+                              ? `Booked exact seat ${seated[0]} for ${list[0].guest_name}!`
+                              : `Booked ${seated.length} exact seats (${seated.join(", ")}) for ${list[0].guest_name}!`
+                          );
+                        }
+                        return res;
+                      })
+                    }
+                    onUpdate={handleUpdateConcertTicket}
+                    onSelectTicket={pickConcertTicket}
+                  />
+                </div>
+              </div>
+            )}
+          </>
         ) : wsPage === "late_rsvp" ? (
           <div className="ws-page-wrap">
             <div className="ws-page-head">
@@ -709,39 +891,25 @@ export default function App() {
               </button>
             </div>
             <div className="ws-card ws-rsvp-card">
-              {isConcert ? (
-                <ConcertBookingTab
-                  concert={concert}
-                  busy={Boolean(busy)}
-                  proposal={concertProposal}
-                  onPropose={handleProposeConcertRsvp}
-                  onConfirmProposal={handleConfirmConcertRsvp}
-                  onCancelProposal={handleCancelConcertRsvp}
-                  onCreate={(body) => actConcert("busySeating", () => api.createConcertTicket(body))}
-                  onUpdate={handleUpdateConcertTicket}
-                  onSelectTicket={pickConcertTicket}
-                />
-              ) : (
-                <RsvpTab
-                  wedding={wedding}
-                  disabled={!hasPlan || Boolean(busy)}
-                  diff={diff}
-                  onPickTable={pickTable}
-                  canUndo={history.length >= 2 && !busy}
-                  onUndo={() => act("busyUndo", () => api.undo(), () => setDiff(null))}
-                  onUpdateOfficeCategory={isOffice ? handleUpdateOfficeCategory : undefined}
-                  officeProposal={officeProposal}
-                  onProposeOfficeRsvp={isOffice ? handleProposeOfficeRsvp : undefined}
-                  onConfirmOfficeRsvp={isOffice ? handleConfirmOfficeRsvp : undefined}
-                  onCancelOfficeRsvp={isOffice ? handleCancelOfficeRsvp : undefined}
-                  onSubmit={(body) =>
-                    act("busyRsvp", () => api.rsvp(body), (r) => {
-                      setDiff(r);
-                      if (r.fits !== false) setSelected(r.new_unit.table);
-                    })
-                  }
-                />
-              )}
+              <RsvpTab
+                wedding={wedding}
+                disabled={!hasPlan || Boolean(busy)}
+                diff={diff}
+                onPickTable={pickTable}
+                canUndo={history.length >= 2 && !busy}
+                onUndo={() => act("busyUndo", () => api.undo(), () => setDiff(null))}
+                onUpdateOfficeCategory={isOffice ? handleUpdateOfficeCategory : undefined}
+                officeProposal={officeProposal}
+                onProposeOfficeRsvp={isOffice ? handleProposeOfficeRsvp : undefined}
+                onConfirmOfficeRsvp={isOffice ? handleConfirmOfficeRsvp : undefined}
+                onCancelOfficeRsvp={isOffice ? handleCancelOfficeRsvp : undefined}
+                onSubmit={(body) =>
+                  act("busyRsvp", () => api.rsvp(body), (r) => {
+                    setDiff(r);
+                    if (r.fits !== false) setSelected(r.new_unit.table);
+                  })
+                }
+              />
             </div>
           </div>
         ) : wsPage === "layout_builder" ? (
@@ -761,7 +929,7 @@ export default function App() {
             wedding={wedding}
             theme={theme}
             themeId={themeId}
-            onChangeTheme={setThemeId}
+            onChangeTheme={requestSwitchTheme}
             lang={lang}
             setLang={setLang}
             busy={Boolean(busy)}
@@ -939,7 +1107,9 @@ export default function App() {
               <ConcertSeatMap
                 concert={concert}
                 selectedTicketId={selectedTicketId}
+                selectedOpenSeats={selectedOpenSeats}
                 onSelectTicket={pickConcertTicket}
+                onSelectOpenSeat={pickConcertOpenSeat}
                 sectionFilter={concertSecFilter}
                 categoryFilter={concertCatFilter}
                 searchQuery={query}
@@ -1059,10 +1229,27 @@ export default function App() {
                   concert={concert}
                   busy={Boolean(busy)}
                   proposal={concertProposal}
+                  selectedOpenSeats={selectedOpenSeats}
+                  onRemoveOpenSeat={(code) => setSelectedOpenSeats((prev) => prev.filter((s) => s !== code))}
+                  onClearOpenSeats={() => setSelectedOpenSeats([])}
                   onPropose={handleProposeConcertRsvp}
                   onConfirmProposal={handleConfirmConcertRsvp}
                   onCancelProposal={handleCancelConcertRsvp}
-                  onCreate={(body) => actConcert("busySeating", () => api.createConcertTicket(body))}
+                  onCreate={(body) =>
+                    actConcert("busySeating", async () => {
+                      const res = await api.createConcertTicket(body);
+                      const list = res?.created_tickets || (res?.created_ticket ? [res.created_ticket] : []);
+                      const seated = list.map((x) => x.seat_number).filter(Boolean);
+                      if (seated.length > 0) {
+                        setToast(
+                          seated.length === 1
+                            ? `Booked exact seat ${seated[0]} for ${list[0].guest_name}!`
+                            : `Booked ${seated.length} exact seats (${seated.join(", ")}) for ${list[0].guest_name}!`
+                        );
+                      }
+                      return res;
+                    })
+                  }
                   onUpdate={handleUpdateConcertTicket}
                   onSelectTicket={pickConcertTicket}
                 />
@@ -1099,7 +1286,7 @@ export default function App() {
         disabled={Boolean(busy)}
         current={wedding}
         concert={concert}
-        onSwitchTheme={(tid) => setThemeId(tid)}
+        onSwitchTheme={(tid) => requestSwitchTheme(tid)}
         onApplyConcertLayout={(sections) =>
           actConcert("busySeating", async () => {
             const res = await api.updateConcertLayout(sections);
@@ -1125,6 +1312,83 @@ export default function App() {
           }
         }}
       />
+
+      {pendingThemeSwitch && (() => {
+        const nextTh = THEMES.find((th) => th.id === pendingThemeSwitch);
+        return (
+          <div className="modal-backdrop" role="presentation" onClick={() => setPendingThemeSwitch(null)}>
+            <div
+              className="modal-card"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Switch to ${nextTh?.label || pendingThemeSwitch}`}
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: 440 }}
+            >
+              <div className="modal-head">
+                <div>
+                  <h2>Switch to {nextTh?.label || pendingThemeSwitch}?</h2>
+                  <p className="hint-sm" style={{ marginTop: 4 }}>
+                    Your <strong>{theme.label}</strong> guests, registrations, and seating plan are kept completely separate and safely saved.
+                  </p>
+                </div>
+                <button type="button" className="icon-close" onClick={() => setPendingThemeSwitch(null)} aria-label="Close">×</button>
+              </div>
+              <p style={{ fontSize: 13.5, lineHeight: 1.5, color: "#4d3e31", margin: "12px 0 18px" }}>
+                Data entered in <strong>{nextTh?.label}</strong> will never overwrite or mix with <strong>{theme.label}</strong>. Switching back restores your saved <strong>{theme.label}</strong> data unless you clear it.
+              </p>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                <button type="button" className="btn ghost" onClick={() => setPendingThemeSwitch(null)}>
+                  Cancel
+                </button>
+                <button type="button" className="btn primary" disabled={Boolean(busy)} onClick={handleConfirmSwitchTheme}>
+                  Save &amp; Switch to {nextTh?.label}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {confirmClearData && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setConfirmClearData(false)}>
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Clear ${theme.label} data`}
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 440 }}
+          >
+            <div className="modal-head">
+              <div>
+                <h2>Clear {theme.label} data?</h2>
+                <p className="hint-sm" style={{ marginTop: 4 }}>
+                  This deletes only <strong>{theme.label}</strong> data. Other themes will stay untouched.
+                </p>
+              </div>
+              <button type="button" className="icon-close" onClick={() => setConfirmClearData(false)} aria-label="Close">×</button>
+            </div>
+            <p style={{ fontSize: 13.5, lineHeight: 1.5, color: "#4d3e31", margin: "12px 0 18px" }}>
+              All saved {isConcert ? "tickets" : isOffice ? "employees" : "guests"}, registrations, and the seating plan for <strong>{theme.label}</strong> will be permanently cleared.
+            </p>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button type="button" className="btn ghost" onClick={() => setConfirmClearData(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={Boolean(busy)}
+                onClick={handleClearThemeData}
+                style={{ background: "#a82828", borderColor: "#a82828" }}
+              >
+                Clear {theme.label} Data
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       </div>
     </div>
   );
@@ -1143,6 +1407,8 @@ function Wordmark({ t, theme }) {
 }
 
 function ThemePicker({ themeId, setThemeId, current }) {
+  const { lang } = useI18n();
+  const knLabels = { wedding: "ಮದುವೆ", corporate: "ಕಚೇರಿ", concert: "ಕಾನ್ಸರ್ಟ್", festive: "ಬ್ಯಾಂಕ್ವೆಟ್" };
   return (
     <label className="lang-picker" title="Event theme">
       <i className="theme-dot" style={{ background: current.swatch }} aria-hidden="true" />
@@ -1153,7 +1419,7 @@ function ThemePicker({ themeId, setThemeId, current }) {
       >
         {THEMES.map((th) => (
           <option key={th.id} value={th.id}>
-            {th.label}
+            {lang === "kn" && knLabels[th.id] ? knLabels[th.id] : th.label}
           </option>
         ))}
       </select>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CONCERT_CAT_MAP, CONCERT_PAYMENT_STATUS, CONCERT_TICKET_CATEGORIES } from "./derive.js";
 import { ChangeHistoryList, ReallocationPreviewCard } from "./ReallocationPreview.jsx";
 
@@ -38,16 +38,26 @@ export function ConcertStatsStrip({ concert }) {
   );
 }
 
+function viewHeatColor(score) {
+  if (score >= 90) return "#dcfce7"; // Best View — crisp emerald
+  if (score >= 76) return "#fef3c7"; // Excellent — soft amber/gold
+  if (score >= 58) return "#e0f2fe"; // Good — light sky
+  return "#f1f5f9"; // Standard — cool slate
+}
+
 export function ConcertSeatMap({
   concert,
   selectedTicketId,
+  selectedOpenSeats = [],
   onSelectTicket,
+  onSelectOpenSeat,
   sectionFilter,
   categoryFilter,
   searchQuery,
 }) {
   const [hoveredTicket, setHoveredTicket] = useState(null);
   const [zoom, setZoom] = useState(1);
+  const [showBestView, setShowBestView] = useState(true);
 
   const bySeat = useMemo(() => {
     const map = new Map();
@@ -56,6 +66,18 @@ export function ConcertSeatMap({
     }
     return map;
   }, [concert]);
+
+  const viewAnalysis = concert?.view_analysis || null;
+  const seatViews = viewAnalysis?.seat_views || {};
+  const bestOverall = viewAnalysis?.best_overall_open?.seat_number || null;
+  const bestBySec = viewAnalysis?.best_by_section_open || {};
+  const bestSecSeats = useMemo(() => {
+    const s = new Set();
+    for (const v of Object.values(bestBySec)) {
+      if (v?.seat_number) s.add(v.seat_number);
+    }
+    return s;
+  }, [bestBySec]);
 
   const q = (searchQuery || "").trim().toLowerCase();
   const hasFilter =
@@ -91,10 +113,58 @@ export function ConcertSeatMap({
             <div className="concert-spk" aria-hidden="true" />
             <div className="concert-stage-center">
               <strong>MAIN STAGE</strong>
-              <span>Best visibility closest to stage · Payment determines row &amp; section</span>
+              <span>Click up to 4 open seats to book together · Gold ★ marks Best View from hall</span>
             </div>
             <div className="concert-spk" aria-hidden="true" />
           </div>
+
+          {/* Best View Algorithm Bar */}
+          {viewAnalysis && (
+            <div className="concert-best-bar">
+              <button
+                type="button"
+                className={`chip-btn${showBestView ? " active" : ""}`}
+                onClick={() => setShowBestView((v) => !v)}
+              >
+                {showBestView ? "★ Best View ON" : "☆ Show Best View"}
+              </button>
+              {viewAnalysis.best_overall_open && (
+                <button
+                  type="button"
+                  className="concert-best-pick"
+                  onClick={() =>
+                    onSelectOpenSeat?.(
+                      viewAnalysis.best_overall_open.seat_number,
+                      viewAnalysis.best_overall_open.section
+                    )
+                  }
+                  title={`Click to book #1 best view seat (${viewAnalysis.formula})`}
+                >
+                  <span>★ Best Available:</span>
+                  <strong>{viewAnalysis.best_overall_open.seat_number}</strong>
+                  <em>{viewAnalysis.best_overall_open.view_score}/100 · {viewAnalysis.best_overall_open.distance_m} m</em>
+                </button>
+              )}
+              <div className="concert-best-sec-chips">
+                {["high", "medium", "low"].map((sid) => {
+                  const b = bestBySec[sid];
+                  if (!b) return null;
+                  const lbl = sid === "high" ? "Front" : sid === "medium" ? "Mid" : "Rear";
+                  return (
+                    <button
+                      key={sid}
+                      type="button"
+                      className="chip-btn"
+                      onClick={() => onSelectOpenSeat?.(b.seat_number, b.section)}
+                      title={`Best open ${lbl} seat: ${b.distance_m} m, ${b.angle_deg}° off centre`}
+                    >
+                      {lbl}: <strong>{b.seat_number}</strong> ({b.view_score})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Exactly 3 Payment-Based Seating Sections */}
           {concert.sections.map((sec) => {
@@ -133,25 +203,53 @@ export function ConcertSeatMap({
                             const seatCode = `${sec.prefix}-${rowCode}-${String(cIdx + 1).padStart(2, "0")}`;
                             const tk = bySeat.get(seatCode);
                             const cat = tk ? CONCERT_CAT_MAP[tk.ticket_category] : null;
-                            const isSel = tk && selectedTicketId === tk.ticket_id;
+                            const isSel = tk
+                              ? selectedTicketId === tk.ticket_id
+                              : selectedOpenSeats.includes(seatCode);
+                            const sv = seatViews[seatCode] || null;
+                            const isBestOverall = !tk && bestOverall === seatCode;
+                            const isBestInSec = !tk && bestSecSeats.has(seatCode);
                             const hit = matchesTicket(tk, sec.id);
                             const dimmed = hasFilter && !hit;
+                            const seatStyle = tk && cat
+                              ? {
+                                  background: cat.color,
+                                  color: cat.fg,
+                                  borderColor: tk.ticket_category.startsWith("VIP") ? "#e5b84b" : "transparent",
+                                }
+                              : showBestView && sv
+                              ? {
+                                  background: viewHeatColor(sv.view_score),
+                                  color: "#1e293b",
+                                  borderColor: isBestOverall ? "#d97706" : isBestInSec ? "#b45309" : undefined,
+                                }
+                              : undefined;
                             return (
                               <button
                                 key={seatCode}
                                 type="button"
-                                className={`cseat${tk ? " booked" : " open"}${isSel ? " selected" : ""}${dimmed ? " dimmed" : ""}`}
-                                style={tk && cat ? { background: cat.color, color: cat.fg, borderColor: tk.ticket_category.startsWith("VIP") ? "#e5b84b" : "transparent" } : undefined}
+                                className={`cseat${tk ? " booked" : " open clickable"}${isSel ? " selected" : ""}${isBestOverall && showBestView ? " best-overall" : ""}${isBestInSec && showBestView ? " best-sec" : ""}${dimmed ? " dimmed" : ""}`}
+                                style={seatStyle}
                                 title={
                                   tk
-                                    ? `${seatCode} · ${tk.ticket_id} · ${tk.guest_name} (${tk.ticket_category}, ${inr(tk.amount_paid)}, ${tk.payment_status})`
-                                    : `${seatCode} · Available (${sec.short})`
+                                    ? `${seatCode} · ${tk.ticket_id} · ${tk.guest_name} (${tk.ticket_category}, ${inr(tk.amount_paid)}, ${tk.payment_status})${sv ? ` · View ${sv.view_score}/100` : ""}`
+                                    : `${seatCode} · Click to book · ${sec.short}${sv ? ` · View ${sv.view_score}/100 (#${sv.hall_rank} overall, ${sv.distance_m} m, ${sv.angle_deg}°)` : ""}`
                                 }
-                                onClick={() => tk && onSelectTicket(tk.ticket_id)}
-                                onMouseEnter={() => setHoveredTicket(tk || { seat_number: seatCode, empty: true, assigned_section: sec.label })}
+                                onClick={() =>
+                                  tk
+                                    ? onSelectTicket(tk.ticket_id)
+                                    : onSelectOpenSeat?.(seatCode, sec.id)
+                                }
+                                onMouseEnter={() =>
+                                  setHoveredTicket(
+                                    tk
+                                      ? { ...tk, view: sv }
+                                      : { seat_number: seatCode, empty: true, assigned_section: sec.label, view: sv }
+                                  )
+                                }
                                 onMouseLeave={() => setHoveredTicket(null)}
                               >
-                                {cIdx + 1}
+                                {isBestOverall && showBestView ? "★" : cIdx + 1}
                               </button>
                             );
                           })}
@@ -172,7 +270,15 @@ export function ConcertSeatMap({
         <div className="hover-strip-info">
           {hoveredTicket ? (
             hoveredTicket.empty ? (
-              <span><strong>{hoveredTicket.seat_number}</strong> · Available · {hoveredTicket.assigned_section}</span>
+              <span>
+                <strong>{hoveredTicket.seat_number}</strong> · Available (click to book) · {hoveredTicket.assigned_section}
+                {hoveredTicket.view && (
+                  <>
+                    <span className="hs-sep">·</span>
+                    <strong>View {hoveredTicket.view.view_score}/100</strong> ({hoveredTicket.view.tier}, #{hoveredTicket.view.hall_rank}, {hoveredTicket.view.distance_m} m, {hoveredTicket.view.angle_deg}°)
+                  </>
+                )}
+              </span>
             ) : (
               <>
                 <span className="hs-title">
@@ -185,13 +291,19 @@ export function ConcertSeatMap({
                 <span>{hoveredTicket.ticket_category}</span>
                 <span className="hs-sep">·</span>
                 <span>{inr(hoveredTicket.amount_paid)}</span>
+                {hoveredTicket.view && (
+                  <>
+                    <span className="hs-sep">·</span>
+                    <span>View {hoveredTicket.view.view_score}/100</span>
+                  </>
+                )}
                 <span className="hs-sep">·</span>
                 <span className={`pay-pill st-${hoveredTicket.payment_status.toLowerCase()}`}>{hoveredTicket.payment_status}</span>
               </>
             )
           ) : (
             <span className="hs-idle">
-              Stage-facing row-wise concert seat map. Only Paid tickets receive confirmed seats. Click any booked seat to inspect or update payment.
+              Click any <strong>available seat</strong> to book it directly, or click a booked seat to inspect/refund. Gold ★ marks the #1 Best View seat from the hall.
             </span>
           )}
         </div>
@@ -215,7 +327,10 @@ export function ConcertLegend() {
             {c.id} ({inr(c.price)})
           </li>
         ))}
-        <li><i className="key-dot" style={{ background: "#eee6f0", border: "1px solid #cbbad1" }} />Available seat</li>
+        <li><i className="key-dot" style={{ background: "#dcfce7", border: "1.5px solid #d97706" }} />★ Best View (90+)</li>
+        <li><i className="key-dot" style={{ background: "#fef3c7", border: "1px solid #d4a353" }} />Excellent (76–89)</li>
+        <li><i className="key-dot" style={{ background: "#e0f2fe", border: "1px solid #93c5fd" }} />Good (58–75)</li>
+        <li><i className="key-dot" style={{ background: "#f1f5f9", border: "1px solid #cbd5e1" }} />Standard</li>
       </ul>
     </div>
   );
@@ -257,7 +372,7 @@ export function ConcertOverviewTab({ concert, onReallocate, onSelectTicket, onFi
           })}
         </div>
         <button type="button" className="btn primary wide" style={{ marginTop: 10 }} disabled={busy} onClick={onReallocate}>
-          Re-allocate strictly by payment
+          Allocate Seat
         </button>
       </div>
 
@@ -411,6 +526,9 @@ export function ConcertBookingTab({
   onCreate,
   onUpdate,
   onSelectTicket,
+  selectedOpenSeats = [],
+  onRemoveOpenSeat,
+  onClearOpenSeats,
   proposal,
   onPropose,
   onConfirmProposal,
@@ -424,10 +542,47 @@ export function ConcertBookingTab({
   const [bookingDate, setBookingDate] = useState("2026-12-20");
   const [feedback, setFeedback] = useState(null);
 
+  const selectedCount = selectedOpenSeats.length;
+  const seatCountForCalc = Math.max(1, selectedCount);
+  const selectedViews = useMemo(
+    () =>
+      selectedOpenSeats
+        .map((code) => concert?.view_analysis?.seat_views?.[code])
+        .filter(Boolean),
+    [selectedOpenSeats, concert]
+  );
+  const primaryView = selectedViews[0] || null;
+  const avgViewScore = selectedViews.length
+    ? (selectedViews.reduce((s, v) => s + v.view_score, 0) / selectedViews.length).toFixed(1)
+    : null;
+  const allowedCategories = useMemo(() => {
+    if (!primaryView) return CONCERT_TICKET_CATEGORIES;
+    return CONCERT_TICKET_CATEGORIES.filter((c) => c.section === primaryView.section);
+  }, [primaryView]);
+
   const catInfo = CONCERT_CAT_MAP[category];
-  const price = catInfo.price;
+  const unitPrice = catInfo.price;
+  const totalPrice = unitPrice * seatCountForCalc;
+
+  // Keep category synced with clicked seats' section & auto-sync Paid total when seat count changes
+  useEffect(() => {
+    if (primaryView && !allowedCategories.some((c) => c.id === category)) {
+      const next = allowedCategories[0]?.id;
+      if (next) {
+        setCategory(next);
+        const p = CONCERT_CAT_MAP[next].price * seatCountForCalc;
+        if (status === "Paid") setAmountPaid(String(p));
+        else if (status === "Partial") setAmountPaid(String(Math.round(p / 2)));
+        return;
+      }
+    }
+    if (status === "Paid") setAmountPaid(String(totalPrice));
+    else if (status === "Partial") setAmountPaid(String(Math.round(totalPrice / 2)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedOpenSeats.join(","), primaryView?.section]);
+
   const paidNum = Math.max(0, parseInt(amountPaid, 10) || 0);
-  const willSeat = status === "Paid" && paidNum >= price;
+  const willSeat = status === "Paid" && paidNum >= totalPrice;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -435,14 +590,21 @@ export function ConcertBookingTab({
     const res = await onCreate({
       guest_name: guestName.trim(),
       ticket_category: category,
-      ticket_price: price,
+      ticket_price: unitPrice,
       amount_paid: status === "Unpaid" ? 0 : paidNum,
       payment_status: status,
       booking_date: bookingDate,
+      requested_seats: selectedCount > 0 ? selectedOpenSeats : undefined,
     });
-    if (res?.created_ticket) {
-      setFeedback(res.created_ticket);
+    if (res?.created_tickets?.length || res?.created_ticket) {
+      const list = res.created_tickets || [res.created_ticket];
+      setFeedback({
+        ...list[0],
+        multiCount: list.length,
+        seatList: list.map((x) => x.seat_number).filter(Boolean).join(", "),
+      });
       setGuestName("");
+      onClearOpenSeats?.();
     }
   };
 
@@ -451,27 +613,75 @@ export function ConcertBookingTab({
   return (
     <div className="tab-body">
       <form className="section-block modal-form" onSubmit={submit}>
-        <h3>Book Concert Ticket</h3>
-        <p className="hint-sm">Seats are allocated strictly by ticket category and actual amount paid. Unpaid or partial tickets do not receive a confirmed seat.</p>
+        <h3>
+          {selectedCount === 0
+            ? "Book Concert Ticket"
+            : selectedCount === 1
+            ? `Book Seat ${selectedOpenSeats[0]}`
+            : `Book ${selectedCount} Seats (${selectedCount}/4)`}
+        </h3>
+        {selectedCount > 0 && primaryView ? (
+          <div className="concert-picked-seat">
+            <div className="cps-top">
+              <strong>{selectedCount} of 4 selected</strong>
+              {avgViewScore && (
+                <span className={`cps-tier t-${primaryView.tier.toLowerCase().replace(/\s+/g, "-")}`}>
+                  Avg View {avgViewScore}/100
+                </span>
+              )}
+              <button type="button" className="chip-btn" onClick={onClearOpenSeats}>Clear all</button>
+            </div>
+            <div className="cps-chips">
+              {selectedOpenSeats.map((code) => {
+                const sv = concert?.view_analysis?.seat_views?.[code];
+                return (
+                  <span key={code} className="cps-chip">
+                    <strong>{code}</strong>
+                    {sv && <em>{sv.view_score}</em>}
+                    <button
+                      type="button"
+                      aria-label={`Remove seat ${code}`}
+                      onClick={() => onRemoveOpenSeat?.(code)}
+                    >
+                      ×
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+            <div className="cps-meta">
+              <span>{primaryView.section_label}</span>
+              <span>
+                {selectedCount < 4
+                  ? `Click up to ${4 - selectedCount} more seat${4 - selectedCount === 1 ? "" : "s"} in this section`
+                  : "Max 4 seats reached for this booking"}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <p className="hint-sm">
+            Click up to <strong>4 available seats</strong> in the same section to book together (or leave blank to auto-assign). Only Paid tickets receive confirmed seats.
+          </p>
+        )}
 
         <label>
-          <span>Guest Name</span>
+          <span>Guest / Group Name</span>
           <input type="text" required placeholder="e.g. Rohan Kulkarni" value={guestName} onChange={(e) => setGuestName(e.target.value)} />
         </label>
 
         <label>
-          <span>Ticket Category</span>
+          <span>Ticket Category{selectedCount > 0 ? " (for this section)" : ""}</span>
           <select
             value={category}
             onChange={(e) => {
               const next = e.target.value;
               setCategory(next);
-              const p = CONCERT_CAT_MAP[next].price;
+              const p = CONCERT_CAT_MAP[next].price * seatCountForCalc;
               if (status === "Paid") setAmountPaid(String(p));
               else if (status === "Partial") setAmountPaid(String(Math.round(p / 2)));
             }}
           >
-            {CONCERT_TICKET_CATEGORIES.map((c) => (
+            {allowedCategories.map((c) => (
               <option key={c.id} value={c.id}>{c.id} — {inr(c.price)} ({c.sectionLabel})</option>
             ))}
           </select>
@@ -479,11 +689,11 @@ export function ConcertBookingTab({
 
         <div className="modal-row">
           <label>
-            <span>Ticket Price (₹)</span>
-            <input type="number" readOnly value={price} />
+            <span>{selectedCount > 1 ? `Total Price (${selectedCount} × ₹${unitPrice})` : "Ticket Price (₹)"}</span>
+            <input type="number" readOnly value={totalPrice} />
           </label>
           <label>
-            <span>Amount Paid (₹)</span>
+            <span>{selectedCount > 1 ? "Total Amount Paid (₹)" : "Amount Paid (₹)"}</span>
             <input type="number" min="0" value={status === "Unpaid" ? 0 : amountPaid} disabled={status === "Unpaid"} onChange={(e) => setAmountPaid(e.target.value)} />
           </label>
         </div>
@@ -496,8 +706,8 @@ export function ConcertBookingTab({
               onChange={(e) => {
                 const st = e.target.value;
                 setStatus(st);
-                if (st === "Paid") setAmountPaid(String(price));
-                else if (st === "Partial") setAmountPaid(String(Math.round(price / 2)));
+                if (st === "Paid") setAmountPaid(String(totalPrice));
+                else if (st === "Partial") setAmountPaid(String(Math.round(totalPrice / 2)));
                 else if (st === "Unpaid") setAmountPaid("0");
               }}
             >
@@ -512,41 +722,55 @@ export function ConcertBookingTab({
 
         <p className={`hint-sm ${willSeat ? "" : "warn-note"}`}>
           {willSeat
-            ? `Confirmed seat will be assigned automatically in ${catInfo.sectionLabel}.`
-            : "Payment incomplete / non-confirmed: ticket will be saved WITHOUT assigning a seat until marked Paid."}
+            ? selectedCount > 0
+              ? `Exact seat${selectedCount > 1 ? "s" : ""} ${selectedOpenSeats.join(", ")} will be locked together (no auto-reassignment).`
+              : `Confirmed seat will be assigned automatically in ${catInfo.sectionLabel}.`
+            : "Payment incomplete / non-confirmed: ticket(s) will be saved WITHOUT assigning seats until marked Paid."}
         </p>
 
         <div className="realloc-actions">
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || !guestName.trim()}
-            onClick={async () => {
-              if (!guestName.trim() || !onPropose) return;
-              await onPropose({
-                guest_name: guestName.trim(),
-                ticket_category: category,
-                ticket_price: price,
-                amount_paid: status === "Unpaid" ? 0 : paidNum,
-                payment_status: status,
-                booking_date: bookingDate,
-              });
-            }}
-          >
-            Preview Reallocation
-          </button>
-          <button type="submit" className="btn ghost" disabled={busy || !guestName.trim()}>
-            {willSeat ? "Book Now" : "Save Pending"}
-          </button>
+          {selectedCount > 0 ? (
+            <button type="submit" className="btn primary wide" disabled={busy || !guestName.trim()}>
+              {willSeat
+                ? selectedCount === 1
+                  ? `Book Seat ${selectedOpenSeats[0]} (${inr(totalPrice)})`
+                  : `Book ${selectedCount} Seats (${inr(totalPrice)})`
+                : `Save ${selectedCount} Pending`}
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={busy || !guestName.trim()}
+                onClick={async () => {
+                  if (!guestName.trim() || !onPropose) return;
+                  await onPropose({
+                    guest_name: guestName.trim(),
+                    ticket_category: category,
+                    ticket_price: unitPrice,
+                    amount_paid: status === "Unpaid" ? 0 : paidNum,
+                    payment_status: status,
+                    booking_date: bookingDate,
+                  });
+                }}
+              >
+                Preview Reallocation
+              </button>
+              <button type="submit" className="btn ghost" disabled={busy || !guestName.trim()}>
+                {willSeat ? "Book Now" : "Save Pending"}
+              </button>
+            </>
+          )}
         </div>
 
         {feedback && (
           <div className="receipt" style={{ marginTop: 10 }}>
-            <p className="receipt-kicker">Ticket saved</p>
-            <h4>{feedback.ticket_id} · {feedback.guest_name}</h4>
+            <p className="receipt-kicker">{feedback.multiCount > 1 ? `${feedback.multiCount} tickets saved` : "Ticket saved"}</p>
+            <h4>{feedback.ticket_id}{feedback.multiCount > 1 ? ` (+${feedback.multiCount - 1})` : ""} · {feedback.guest_name}</h4>
             <p className="receipt-summary">
-              {feedback.seat_number
-                ? `Assigned ${feedback.seat_number} (${feedback.assigned_section}).`
+              {feedback.seatList
+                ? `Assigned ${feedback.seatList} (${feedback.assigned_section}).`
                 : `Status ${feedback.payment_status} — no seat assigned yet.`}
             </p>
           </div>
@@ -556,6 +780,7 @@ export function ConcertBookingTab({
       <ReallocationPreviewCard
         proposal={proposal || concert?.pending_proposal}
         busy={busy}
+        kicker="Seat allocation preview"
         onConfirm={async () => {
           await onConfirmProposal?.();
           setGuestName("");
@@ -591,12 +816,15 @@ export function ConcertBookingTab({
           </ul>
         </div>
       )}
-      <ChangeHistoryList history={concert?.change_history} />
+      <ChangeHistoryList
+        history={concert?.change_history}
+        emptyText="Approved seat allocations will be logged here with notified guests."
+      />
     </div>
   );
 }
 
-export function ConcertDashboard({ concert, onSelectTicket, onUpdate, onReallocate, busy }) {
+export function ConcertDashboard({ concert, onSelectTicket, onUpdate, onReallocate, onClearData, busy }) {
   const [secFilter, setSecFilter] = useState("all");
   const [catFilter, setCatFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -634,10 +862,21 @@ export function ConcertDashboard({ concert, onSelectTicket, onUpdate, onRealloca
           <h2 className="dash-title">Concert ticket &amp; revenue dashboard</h2>
           <p className="dash-sub">Strictly payment-based allocation across Front, Middle, and Rear sections.</p>
         </div>
-        <div className="dash-head-actions">
+        <div className="dash-head-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button type="button" className="btn primary" disabled={busy} onClick={onReallocate}>
-            Re-allocate by payment
+            Allocate Seat
           </button>
+          {onClearData && (
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={busy}
+              onClick={onClearData}
+              style={{ color: "#a82828", borderColor: "rgba(168,40,40,0.38)" }}
+            >
+              Clear Data
+            </button>
+          )}
         </div>
       </div>
 

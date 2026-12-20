@@ -16,6 +16,8 @@ Environment variables (all optional locally):
   GB_DATA_DIR         the default wedding (default: <solver>/data)
   GB_ALLOWED_ORIGINS  comma-separated list for CORS (default: *)
 """
+import base64
+import copy
 import csv
 import json
 import logging
@@ -27,7 +29,7 @@ import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -158,6 +160,9 @@ class DynamoStore:
             "office_change_history": data.get("office_change_history", []),
             "custom_layouts": data.get("custom_layouts", []),
             "custom_geometry": data.get("custom_geometry"),
+            "active_theme": data.get("active_theme", "wedding"),
+            "theme_states": data.get("theme_states", {}),
+            "theme_cleared": data.get("theme_cleared", False),
         }
         self._put_part("session#state", session_blob)
 
@@ -229,6 +234,9 @@ class State:
         self.config = None
         self.data_dir = DEFAULT_DATA_DIR
         self.base_unit_info = {}
+        self.active_theme = "wedding"
+        self.theme_states = {}
+        self.theme_cleared = False
         self.clear_dynamic()
 
     # -- the wedding itself (read from files, never stored in DynamoDB)
@@ -265,8 +273,118 @@ class State:
         self.load_static(DEFAULT_DATA_DIR if cfg is None else prepare_work_dir(cfg))
         self._static_key = key
 
+    # -- per-theme isolation snapshots (wedding / office / banquet; concert is already separate)
+    @staticmethod
+    def _norm_theme(raw):
+        t = (raw or "wedding").strip().lower()
+        if t == "corporate":
+            return "office"
+        if t == "festive":
+            return "banquet"
+        return t if t in ("wedding", "office", "concert", "banquet") else "wedding"
+
+    def _capture_snapshot(self):
+        return {
+            "config": copy.deepcopy(self.config),
+            "theme_cleared": bool(self.theme_cleared),
+            "versions": copy.deepcopy(self.versions),
+            "late_families": copy.deepcopy(self.late_families),
+            "late_unit_info": {f["id"]: copy.deepcopy(self.unit_info[f["id"]]) for f in self.late_families if f["id"] in self.unit_info},
+            "default_late_used": bool(self.default_late_used),
+            "office_categories": copy.deepcopy(self.office_categories),
+            "office_late_ids": list(self.office_late_ids),
+            "office_pending_proposal": copy.deepcopy(self.office_pending_proposal),
+            "office_change_history": copy.deepcopy(self.office_change_history[-30:]),
+            "custom_geometry": copy.deepcopy(self.custom_geometry),
+        }
+
+    def _apply_snapshot(self, snap):
+        cfg = snap.get("config")
+        self.ensure_static(cfg)
+        self.config = copy.deepcopy(cfg)
+        self.theme_cleared = bool(snap.get("theme_cleared", False))
+        self.versions = copy.deepcopy(snap.get("versions", []))
+        self.late_families = copy.deepcopy(snap.get("late_families", []))
+        self.default_late_used = bool(snap.get("default_late_used", False))
+        self.office_categories = copy.deepcopy(snap.get("office_categories", {}))
+        self.office_late_ids = list(snap.get("office_late_ids", []))
+        self.office_pending_proposal = copy.deepcopy(snap.get("office_pending_proposal", None))
+        self.office_change_history = copy.deepcopy(snap.get("office_change_history", []))
+        self.custom_geometry = copy.deepcopy(snap.get("custom_geometry", None))
+        if self.custom_geometry and self.custom_geometry.get("tables"):
+            self.tables = list(self.custom_geometry["tables"])
+            self.layout = {
+                **self.layout,
+                "hall": {
+                    **self.layout["hall"],
+                    "width": self.custom_geometry["width"],
+                    "height": self.custom_geometry["height"],
+                },
+            }
+        self.unit_info = dict(self.base_unit_info)
+        self.unit_info.update(copy.deepcopy(snap.get("late_unit_info", {})))
+
+    def switch_theme(self, target_raw):
+        target = self._norm_theme(target_raw)
+        cur = self._norm_theme(self.active_theme)
+        if cur != "concert":
+            self.theme_states[cur] = self._capture_snapshot()
+        self.active_theme = target
+        if target != "concert":
+            if target in self.theme_states:
+                self._apply_snapshot(self.theme_states[target])
+            else:
+                # Fresh isolated snapshot for an unvisited theme (0 leaked guests/plans from other themes)
+                fresh = {
+                    "config": None,
+                    "theme_cleared": True,
+                    "versions": [],
+                    "late_families": [],
+                    "late_unit_info": {},
+                    "default_late_used": False,
+                    "office_categories": {},
+                    "office_late_ids": [],
+                    "office_pending_proposal": None,
+                    "office_change_history": [],
+                    "custom_geometry": None,
+                }
+                self.theme_states[target] = fresh
+                self._apply_snapshot(fresh)
+
+    def clear_theme_only(self, target_raw=None, clear_guests=True):
+        target = self._norm_theme(target_raw or self.active_theme)
+        if target == "concert":
+            self.concert_tickets = []
+            self.concert_pending_proposal = None
+            self.concert_change_history = []
+            if self.registration and isinstance(self.registration.get("guests"), dict):
+                self.registration["guests"]["concert"] = []
+            return
+        # Save current active theme first if clearing a different theme
+        if target != self._norm_theme(self.active_theme) and self._norm_theme(self.active_theme) != "concert":
+            self.theme_states[self._norm_theme(self.active_theme)] = self._capture_snapshot()
+        empty_snap = {
+            "config": copy.deepcopy(self.config) if target == self._norm_theme(self.active_theme) else (self.theme_states.get(target, {}).get("config")),
+            "theme_cleared": bool(clear_guests),
+            "versions": [],
+            "late_families": [],
+            "late_unit_info": {},
+            "default_late_used": False,
+            "office_categories": {},
+            "office_late_ids": [],
+            "office_pending_proposal": None,
+            "office_change_history": [],
+            "custom_geometry": copy.deepcopy(self.custom_geometry) if target == self._norm_theme(self.active_theme) else (self.theme_states.get(target, {}).get("custom_geometry")),
+        }
+        self.theme_states[target] = empty_snap
+        if target == self._norm_theme(self.active_theme):
+            self._apply_snapshot(empty_snap)
+        if self.registration and isinstance(self.registration.get("guests"), dict) and target in self.registration["guests"]:
+            self.registration["guests"][target] = []
+
     # -- the session (plan history and late guests, saved in the store)
     def clear_dynamic(self):
+        self.theme_cleared = False
         self.late_families = []      # accepted late RSVP units, in order
         self.versions = []           # plan history, newest last
         self.default_late_used = False
@@ -281,6 +399,7 @@ class State:
         self.custom_layouts = []
         self.custom_geometry = None
         self.registration = None
+        self.theme_states = {}
         self.unit_info = dict(self.base_unit_info)
 
     def sync(self):
@@ -312,13 +431,22 @@ class State:
                     "height": self.custom_geometry["height"],
                 },
             }
+        self.active_theme = self._norm_theme(dyn.get("active_theme", "wedding"))
+        self.theme_states = dyn.get("theme_states", {})
+        self.theme_cleared = bool(dyn.get("theme_cleared", False))
         self.registration = dyn.get("registration", None)
         self.unit_info = dict(self.base_unit_info)
         self.unit_info.update(dyn.get("late_unit_info", {}))
 
     def persist(self):
         self.versions = self.versions[-MAX_VERSIONS_KEPT:]
+        cur = self._norm_theme(self.active_theme)
+        if cur != "concert":
+            self.theme_states[cur] = self._capture_snapshot()
         STORE.put({
+            "active_theme": self.active_theme,
+            "theme_states": self.theme_states,
+            "theme_cleared": self.theme_cleared,
             "config": self.config,
             "versions": self.versions,
             "late_families": self.late_families,
@@ -339,6 +467,8 @@ class State:
 
     # -- helpers
     def current_families(self):
+        if self.theme_cleared:
+            return []
         count = self.versions[-1]["late_count"] if self.versions else 0
         return self.families + self.late_families[:count]
 
@@ -492,7 +622,8 @@ def wedding_payload():
     d = S.late_default
     layout_meta = {lt["table_id"]: lt for lt in S.layout.get("tables", []) if "table_id" in lt}
     payload = {
-        "meta": S.meta,
+        "active_theme": S.active_theme,
+        "meta": {**S.meta, "attending": 0} if S.theme_cleared else S.meta,
         "hall": S.layout["hall"],
         "heaters": S.layout["heaters"], "doors": S.layout["doors"],
         "open_sides": S.layout["open_sides"], "features": S.layout.get("features", []),
@@ -571,6 +702,8 @@ class ConcertTicketIn(BaseModel):
     amount_paid: int = Field(0, ge=0)
     payment_status: str = Field("Paid", pattern="^(Paid|Partial|Unpaid|Cancelled|Refunded)$")
     booking_date: Optional[str] = None
+    requested_seat: Optional[str] = None
+    requested_seats: Optional[List[str]] = None
 
 
 class ConcertTicketPatchIn(BaseModel):
@@ -631,6 +764,28 @@ def solve(body: Optional[SolveIn] = None):
     mode = body.mode or "wedding"
     with session(write=True):
         fams = S.current_families()
+        if not S.tables:
+            raise HTTPException(
+                400,
+                {
+                    "fits": False,
+                    "status": "NO_TABLES",
+                    "message": "No tables configured in the hall layout. Please configure or build a layout before running seating allocation.",
+                    "suggestions": ["Open Layout Builder to add tables"],
+                },
+            )
+        if not fams or sum(f.get("size", 0) for f in fams) == 0:
+            noun = "employees" if mode == "office" else "guests"
+            noun_sing = "employee" if mode == "office" else "guest"
+            raise HTTPException(
+                400,
+                {
+                    "fits": False,
+                    "status": "NO_DATA",
+                    "message": f"No {noun_sing} data found. Please register {noun} or generate mock data first before running seating allocation.",
+                    "suggestions": [f"Open Registration to add {noun}", f"Open Mock Allocation to generate mock {noun}"],
+                },
+            )
         extra = {"mode": mode}
 
         if mode == "office":
@@ -1119,6 +1274,15 @@ def _active_concert_layout():
     return S.concert_section_layout or CONCERT_SECTION_LAYOUT
 
 
+def _next_concert_ticket_num(tickets):
+    nums = [
+        int(str(t.get("ticket_id", ""))[3:])
+        for t in (tickets or [])
+        if str(t.get("ticket_id", "")).startswith("TKT") and str(t.get("ticket_id", ""))[3:].isdigit()
+    ]
+    return max(nums, default=len(tickets or [])) + 1
+
+
 def _concert_seat_pool():
     pools = {}
     for sec in _active_concert_layout():
@@ -1138,7 +1302,13 @@ def _allocate_concert_seats(tickets, preserve_existing=False):
     return res["overflow"]
 
 
-def _seed_concert_tickets(seed=2026):
+class ConcertMockIn(BaseModel):
+    customer_count: int = Field(120, ge=1, le=2000)
+    seed: Optional[int] = None
+    include_unpaid: bool = True
+
+
+def _seed_concert_tickets(seed=2026, customer_count=None, include_unpaid=True):
     rng = random.Random(seed)
     used_names = set()
 
@@ -1150,19 +1320,75 @@ def _seed_concert_tickets(seed=2026):
                 return n
         return f"Guest {len(used_names) + 1}"
 
-    plan_counts = [
-        ("VIP Platinum", 10, "Paid"),
-        ("VIP Gold", 12, "Paid"),
-        ("High", 12, "Paid"),
-        ("Premium", 24, "Paid"),
-        ("Medium", 28, "Paid"),
-        ("Low", 46, "Paid"),
-        # Demonstrate unpaid / partial / cancelled / refunded handling cleanly
-        ("VIP Gold", 2, "Partial"),
-        ("Premium", 2, "Unpaid"),
-        ("Medium", 1, "Cancelled"),
-        ("Low", 1, "Refunded"),
-    ]
+    if customer_count is None:
+        plan_counts = [
+            ("VIP Platinum", 10, "Paid"),
+            ("VIP Gold", 12, "Paid"),
+            ("High", 12, "Paid"),
+            ("Premium", 24, "Paid"),
+            ("Medium", 28, "Paid"),
+            ("Low", 46, "Paid"),
+            # Demonstrate unpaid / partial / cancelled / refunded handling cleanly
+            ("VIP Gold", 2, "Partial"),
+            ("Premium", 2, "Unpaid"),
+            ("Medium", 1, "Cancelled"),
+            ("Low", 1, "Refunded"),
+        ]
+    else:
+        total = max(1, int(customer_count))
+        layout = _active_concert_layout()
+        sec_cap = {s["id"]: int(s["rows"]) * int(s["cols"]) for s in layout}
+        # Reserve ~4% (max 6) non-Paid tickets when requested so status handling can be tested
+        extras = []
+        paid_total = total
+        if include_unpaid and total >= 12:
+            n_partial = max(1, min(2, total // 40))
+            n_unpaid = max(1, min(2, total // 40))
+            n_cancel = 1 if total >= 25 else 0
+            n_refund = 1 if total >= 35 else 0
+            for cat, cnt, status in (
+                ("VIP Gold", n_partial, "Partial"),
+                ("Premium", n_unpaid, "Unpaid"),
+                ("Medium", n_cancel, "Cancelled"),
+                ("Low", n_refund, "Refunded"),
+            ):
+                if cnt > 0 and paid_total > cnt:
+                    extras.append((cat, cnt, status))
+                    paid_total -= cnt
+
+        # Proportional split across tiers capped by section capacities
+        s1_cap = max(1, sec_cap.get("high", 42))
+        s2_cap = max(1, sec_cap.get("medium", 64))
+        s3_cap = max(1, sec_cap.get("low", 72))
+        raw_s1 = min(s1_cap, max(0, round(paid_total * (s1_cap / (s1_cap + s2_cap + s3_cap)))))
+        raw_s2 = min(s2_cap, max(0, round(paid_total * (s2_cap / (s1_cap + s2_cap + s3_cap)))))
+        raw_s3 = max(0, paid_total - raw_s1 - raw_s2)
+        if raw_s3 > s3_cap:
+            spill = raw_s3 - s3_cap
+            raw_s3 = s3_cap
+            take_s2 = min(spill, max(0, s2_cap - raw_s2))
+            raw_s2 += take_s2
+            spill -= take_s2
+            take_s1 = min(spill, max(0, s1_cap - raw_s1))
+            raw_s1 += take_s1
+            spill -= take_s1
+            raw_s3 += spill  # Keep total exact even if exceeding hall capacity
+
+        vp = raw_s1 // 3
+        vg = raw_s1 // 3
+        hi = raw_s1 - vp - vg
+        pr = int(round(raw_s2 * 0.45))
+        md = raw_s2 - pr
+
+        plan_counts = [
+            ("VIP Platinum", vp, "Paid"),
+            ("VIP Gold", vg, "Paid"),
+            ("High", hi, "Paid"),
+            ("Premium", pr, "Paid"),
+            ("Medium", md, "Paid"),
+            ("Low", raw_s3, "Paid"),
+        ] + extras
+
     tickets = []
     tid = 1
     for cat, count, status in plan_counts:
@@ -1190,9 +1416,7 @@ def _seed_concert_tickets(seed=2026):
 
 
 def _concert_payload():
-    if S.concert_tickets is None:
-        S.concert_tickets = _seed_concert_tickets(S.meta.get("seed", 2026))
-    tickets = S.concert_tickets
+    tickets = S.concert_tickets if S.concert_tickets is not None else []
     sections = []
     for sec in _active_concert_layout():
         cap = sec["rows"] * sec["cols"]
@@ -1211,14 +1435,19 @@ def _concert_payload():
     revenue_confirmed = sum(int(tk["amount_paid"]) for tk in tickets if tk["payment_status"] == "Paid")
     revenue_partial = sum(int(tk["amount_paid"]) for tk in tickets if tk["payment_status"] == "Partial")
     revenue_refunded = sum(int(tk["amount_paid"]) for tk in tickets if tk["payment_status"] == "Refunded")
+    layout_active = _active_concert_layout()
     res_metrics = opt_engine.optimize_concert_tickets(
-        tickets, section_layout=_active_concert_layout(), preserve_existing=True,
+        tickets, section_layout=layout_active, preserve_existing=True,
     )["metrics"]
+    from engine.concert import compute_hall_view_rankings
+    taken_set = {tk["seat_number"] for tk in tickets if tk.get("seat_number")}
+    view_analysis = compute_hall_view_rankings(layout_active, taken_set)
     return {
         "categories": CONCERT_CATEGORIES,
         "sections": sections,
         "tickets": tickets,
         "metrics": res_metrics,
+        "view_analysis": view_analysis,
         "pending_proposal": (
             {k: v for k, v in S.concert_pending_proposal.items() if k != "proposed_tickets"}
             if S.concert_pending_proposal else None
@@ -1244,7 +1473,7 @@ def propose_concert_rsvp(body: ConcertTicketIn):
         raise HTTPException(422, f"Invalid ticket category '{body.ticket_category}'")
     with session(write=True):
         if S.concert_tickets is None:
-            S.concert_tickets = _seed_concert_tickets(S.meta.get("seed", 2026))
+            S.concert_tickets = []
         info = CONCERT_CATEGORIES[body.ticket_category]
         price = body.ticket_price if body.ticket_price is not None else info["default_price"]
         status = body.payment_status
@@ -1270,7 +1499,7 @@ def propose_concert_rsvp(body: ConcertTicketIn):
         # Clone current tickets so live state is untouched until organiser confirms
         working = [dict(t) for t in S.concert_tickets]
         prev_by_id = {t["ticket_id"]: t for t in S.concert_tickets}
-        next_num = max((int(t["ticket_id"][3:]) for t in working), default=0) + 1
+        next_num = _next_concert_ticket_num(working)
         new_tid = f"TKT{next_num:04d}"
         new_tk = {
             "ticket_id": new_tid,
@@ -1437,35 +1666,107 @@ def create_concert_ticket(body: ConcertTicketIn):
         raise HTTPException(422, f"Invalid ticket category '{body.ticket_category}'")
     with session(write=True):
         if S.concert_tickets is None:
-            S.concert_tickets = _seed_concert_tickets(S.meta.get("seed", 2026))
+            S.concert_tickets = []
         info = CONCERT_CATEGORIES[body.ticket_category]
+        # Support booking 1 to 4 exact clicked seats in one atomic request
+        raw_seats = []
+        if body.requested_seats:
+            raw_seats = [str(s).strip().upper() for s in body.requested_seats if str(s).strip()]
+        elif body.requested_seat and str(body.requested_seat).strip():
+            raw_seats = [str(body.requested_seat).strip().upper()]
+        # Deduplicate while preserving selection order
+        seats_req = list(dict.fromkeys(raw_seats))
+        if len(seats_req) > 4:
+            raise HTTPException(422, "You can book at most 4 seats in a single booking.")
+
         price = body.ticket_price if body.ticket_price is not None else info["default_price"]
         status = body.payment_status
-        paid = body.amount_paid
-        # Enforce strict payment integrity
-        if status == "Paid" and paid < price:
-            status = "Partial" if paid > 0 else "Unpaid"
+        seat_count = max(1, len(seats_req))
+        total_price = price * seat_count
+        paid_total = body.amount_paid
+        # Enforce strict payment integrity across the whole multi-seat booking
+        if status == "Paid" and paid_total < total_price:
+            status = "Partial" if paid_total > 0 else "Unpaid"
         elif status == "Unpaid":
-            paid = 0
-        elif status == "Partial" and paid >= price:
+            paid_total = 0
+        elif status == "Partial" and paid_total >= total_price:
             status = "Paid"
-        next_num = max((int(tk["ticket_id"][3:]) for tk in S.concert_tickets), default=0) + 1
-        tk = {
-            "ticket_id": f"TKT{next_num:04d}",
-            "guest_name": body.guest_name.strip(),
-            "ticket_category": body.ticket_category,
-            "ticket_price": price,
-            "amount_paid": paid,
-            "payment_status": status,
-            "booking_date": body.booking_date or time.strftime("%Y-%m-%d"),
-            "assigned_section": "Unassigned",
-            "row_number": "",
-            "seat_number": "",
-        }
-        S.concert_tickets.append(tk)
-        overflow = _allocate_concert_seats(S.concert_tickets)
+
+        manual_slots = []
+        if seats_req:
+            pools = _concert_seat_pool()
+            layout_meta = {x["id"]: x["label"] for x in _active_concert_layout()}
+            for code in seats_req:
+                found_slot = None
+                found_sec = None
+                for sec_id, pool in pools.items():
+                    hit = next((s for s in pool if s["seat_number"].upper() == code), None)
+                    if hit:
+                        found_slot = hit
+                        found_sec = sec_id
+                        break
+                if not found_slot:
+                    raise HTTPException(422, f"Seat '{code}' does not exist in the current Concert layout.")
+                sec_lbl = found_slot.get("section_label") or layout_meta.get(found_sec, found_sec)
+                if found_sec != info["section"]:
+                    raise HTTPException(
+                        422,
+                        f"Seat '{code}' is in {sec_lbl}, which does not match category '{body.ticket_category}' ({info['section_label']}).",
+                    )
+                already_held = next((x for x in S.concert_tickets if (x.get("seat_number") or "").upper() == code), None)
+                if already_held:
+                    raise HTTPException(409, f"Seat '{code}' is already booked by {already_held['guest_name']} ({already_held['ticket_id']}).")
+                manual_slots.append((found_slot, sec_lbl))
+
+        next_num = _next_concert_ticket_num(S.concert_tickets)
+        booking_id = f"BK{int(time.time() * 1000) % 1000000:06d}" if seat_count > 1 else ""
+        bdate = body.booking_date or time.strftime("%Y-%m-%d")
+        created_tickets = []
+        remaining_paid = paid_total
+
+        for idx in range(seat_count):
+            # Split payment cleanly across tickets in a group booking
+            if status == "Paid":
+                this_paid = price
+            elif status == "Unpaid":
+                this_paid = 0
+            else:
+                this_paid = min(price, remaining_paid) if idx < seat_count - 1 else remaining_paid
+                remaining_paid = max(0, remaining_paid - this_paid)
+
+            tk = {
+                "ticket_id": f"TKT{next_num + idx:04d}",
+                "guest_name": body.guest_name.strip(),
+                "ticket_category": body.ticket_category,
+                "ticket_price": price,
+                "amount_paid": this_paid,
+                "payment_status": status,
+                "booking_date": bdate,
+                "booking_id": booking_id or f"TKT{next_num + idx:04d}",
+                "assigned_section": "Unassigned",
+                "row_number": "",
+                "seat_number": "",
+            }
+            if manual_slots and status == "Paid" and paid_total >= total_price:
+                slot_obj, slot_lbl = manual_slots[idx]
+                tk["assigned_section"] = slot_lbl
+                tk["row_number"] = slot_obj["row_number"]
+                tk["seat_number"] = slot_obj["seat_number"]
+            S.concert_tickets.append(tk)
+            created_tickets.append(tk)
+
+        if manual_slots and status == "Paid" and paid_total >= total_price:
+            overflow = opt_engine.optimize_concert_tickets(
+                S.concert_tickets, section_layout=_active_concert_layout(), preserve_existing=True,
+            ).get("overflow", [])
+        elif manual_slots:
+            overflow = []
+        else:
+            overflow = _allocate_concert_seats(S.concert_tickets)
+
         payload = _concert_payload()
-        payload["created_ticket"] = tk
+        payload["created_ticket"] = created_tickets[0]
+        payload["created_tickets"] = created_tickets
         payload["overflow"] = overflow
         return payload
 
@@ -1474,7 +1775,7 @@ def create_concert_ticket(body: ConcertTicketIn):
 def update_concert_ticket(ticket_id: str, body: ConcertTicketPatchIn):
     with session(write=True):
         if S.concert_tickets is None:
-            S.concert_tickets = _seed_concert_tickets(S.meta.get("seed", 2026))
+            S.concert_tickets = []
         tk = next((x for x in S.concert_tickets if x["ticket_id"] == ticket_id), None)
         if not tk:
             raise HTTPException(404, f"Ticket '{ticket_id}' not found")
@@ -1510,11 +1811,35 @@ def update_concert_ticket(ticket_id: str, body: ConcertTicketPatchIn):
 @app.post("/api/concert/allocate")
 def reallocate_concert_tickets():
     with session(write=True):
-        if S.concert_tickets is None:
-            S.concert_tickets = _seed_concert_tickets(S.meta.get("seed", 2026))
+        if not S.concert_tickets:
+            raise HTTPException(
+                400,
+                {
+                    "fits": False,
+                    "status": "NO_DATA",
+                    "message": "No concert ticket data found. Please register guests or generate mock data first before running allocation.",
+                    "suggestions": ["Open Registration to add tickets", "Open Mock Allocation to generate mock customers"],
+                },
+            )
         overflow = _allocate_concert_seats(S.concert_tickets)
         payload = _concert_payload()
         payload["overflow"] = overflow
+        return payload
+
+
+@app.post("/api/concert/mock")
+def mock_concert_tickets(body: ConcertMockIn):
+    with session(write=True):
+        use_seed = int(body.seed) if body.seed is not None else random.randint(1000, 999999)
+        S.concert_tickets = _seed_concert_tickets(
+            seed=use_seed,
+            customer_count=body.customer_count,
+            include_unpaid=body.include_unpaid,
+        )
+        S.concert_pending_proposal = None
+        payload = _concert_payload()
+        payload["mock_seed"] = use_seed
+        payload["requested_count"] = body.customer_count
         return payload
 
 
@@ -1687,10 +2012,10 @@ def sync_registration_to_solver(theme: str):
             raise HTTPException(422, "Add at least one registration before syncing to the seating engine.")
         if norm == "concert":
             if S.concert_tickets is None:
-                S.concert_tickets = _seed_concert_tickets(S.meta.get("seed", 2026))
+                S.concert_tickets = []
             existing_names = {t["guest_name"].lower() for t in S.concert_tickets}
             synced = 0
-            next_num = max((int(t["ticket_id"][3:]) for t in S.concert_tickets), default=0) + 1
+            next_num = _next_concert_ticket_num(S.concert_tickets)
             for g in guests:
                 if g["name"].lower() in existing_names:
                     continue
@@ -1758,6 +2083,41 @@ class ConcertLayoutIn(BaseModel):
     sections: list[ConcertSectionDim]
 
 
+class AnalyzeImageIn(BaseModel):
+    image_b64: str = Field(..., min_length=10)
+    hall_width_m: float = Field(50.0, ge=15.0, le=120.0)
+    hall_height_m: float = Field(32.0, ge=12.0, le=90.0)
+    default_seats: int = Field(12, ge=2, le=16)
+
+
+@app.post("/api/layouts/analyze-image")
+def analyze_layout_image(body: AnalyzeImageIn):
+    """Auto-detect tables, chairs, circular stage, and doors from an uploaded floor plan image."""
+    raw_b64 = body.image_b64.strip()
+    if "," in raw_b64 and raw_b64.startswith("data:"):
+        raw_b64 = raw_b64.split(",", 1)[1]
+    try:
+        img_bytes = base64.b64decode(raw_b64)
+    except Exception:
+        raise HTTPException(422, "Invalid base64 image payload.")
+    if len(img_bytes) > 15 * 1024 * 1024:
+        raise HTTPException(413, "Image too large (max 15 MB).")
+    try:
+        from floorplan_cv import analyze_floorplan_image
+    except ImportError as exc:
+        raise HTTPException(501, f"Image analyzer dependencies not installed: {exc}")
+    try:
+        return analyze_floorplan_image(
+            img_bytes,
+            hall_width_m=body.hall_width_m,
+            hall_height_m=body.hall_height_m,
+            default_seats=body.default_seats,
+        )
+    except Exception as exc:
+        logger.warning("floorplan_cv failed: %s", exc)
+        raise HTTPException(422, f"Could not analyze floor plan image: {exc}")
+
+
 @app.get("/api/layouts")
 def get_custom_layouts():
     with session():
@@ -1814,8 +2174,8 @@ def update_concert_layout(body: ConcertLayoutIn):
         next_layout.sort(key=lambda x: order[x["id"]])
         S.concert_section_layout = next_layout
         if S.concert_tickets is None:
-            S.concert_tickets = _seed_concert_tickets(S.meta.get("seed", 2026))
-        overflow = _allocate_concert_seats(S.concert_tickets, preserve_existing=False)
+            S.concert_tickets = []
+        overflow = _allocate_concert_seats(S.concert_tickets, preserve_existing=False) if S.concert_tickets else []
         payload = _concert_payload()
         payload["overflow"] = overflow
         return payload
@@ -1940,17 +2300,46 @@ def undo():
         return version_payload()
 
 
-@app.post("/api/reset")
-def reset():
-    """Clear all plans and late groups; keep the same wedding (for another take of the demo)."""
+class ThemeSwitchIn(BaseModel):
+    theme: str = Field(..., min_length=1, max_length=24)
+
+
+class ResetIn(BaseModel):
+    theme: Optional[str] = None
+
+
+@app.post("/api/theme/switch")
+def switch_theme(body: ThemeSwitchIn):
+    """Save the current theme's data snapshot and switch to another theme without erasing or sharing data."""
     with session(write=True):
-        S.clear_dynamic()
-        return wedding_payload()
+        S.switch_theme(body.theme)
+        return {
+            "active_theme": S.active_theme,
+            "wedding": wedding_payload(),
+            "concert": _concert_payload(),
+        }
+
+
+@app.post("/api/reset")
+def reset(body: Optional[ResetIn] = None):
+    """Clear data for one theme (preserving all other themes) or all themes when theme='all'."""
+    with session(write=True):
+        target = (body.theme if body and body.theme else None)
+        if not target or target.lower() == "all":
+            S.clear_dynamic()
+        else:
+            S.clear_theme_only(target, clear_guests=True)
+        return {
+            "cleared_theme": target or "all",
+            "active_theme": S.active_theme,
+            "wedding": wedding_payload(),
+            "concert": _concert_payload(),
+        }
 
 
 @app.post("/api/generate")
 def generate(body: Optional[GenerateIn] = None):
-    """Make a new wedding with Mandap Hall (M) or Courtyard Hall (B), any table count, capacity, dimensions, or guest count."""
+    """Generate mock data for the active theme only without affecting other themes, Concert, or Registration."""
     body = body or GenerateIn()
     cfg = {
         "seed": body.seed if body.seed is not None else random.SystemRandom().randrange(1_000_000),
@@ -1966,7 +2355,19 @@ def generate(body: Optional[GenerateIn] = None):
         S.load_static(prepare_work_dir(cfg))
         S._static_key = json.dumps(cfg, sort_keys=True)
         S.config = cfg
-        S.clear_dynamic()
+        S.theme_cleared = False
+        S.late_families = []
+        S.versions = []
+        S.default_late_used = False
+        S.office_categories = {}
+        S.office_late_ids = []
+        S.office_pending_proposal = None
+        S.office_change_history = []
+        S.custom_geometry = None
+        S.unit_info = dict(S.base_unit_info)
+        cur = S._norm_theme(S.active_theme)
+        if cur != "concert":
+            S.theme_states[cur] = S._capture_snapshot()
         return wedding_payload()
 
 

@@ -9,6 +9,7 @@ RUN pip install --no-cache-dir -r ${LAMBDA_TASK_ROOT}/requirements.txt
 COPY solver/ ${LAMBDA_TASK_ROOT}/solver/
 COPY backend/app.py ${LAMBDA_TASK_ROOT}/app.py
 COPY backend/registration.py ${LAMBDA_TASK_ROOT}/registration.py
+COPY backend/floorplan_cv.py ${LAMBDA_TASK_ROOT}/floorplan_cv.py
 
 ENV GB_SOLVER_DIR=${LAMBDA_TASK_ROOT}/solver
 ENV GB_WORK_DIR=/tmp/wedding

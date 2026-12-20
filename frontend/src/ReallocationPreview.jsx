@@ -1,4 +1,4 @@
-export function ReallocationPreviewCard({ proposal, onConfirm, onCancel, busy }) {
+export function ReallocationPreviewCard({ proposal, onConfirm, onCancel, busy, kicker = "Late RSVP reallocation preview" }) {
   if (!proposal) return null;
 
   if (proposal.fits === false) {
@@ -24,7 +24,7 @@ export function ReallocationPreviewCard({ proposal, onConfirm, onCancel, busy })
     <div className="receipt reallocation-card" role="region" aria-label="Seat reallocation preview">
       <div className="receipt-top">
         <div>
-          <p className="receipt-kicker">Late RSVP reallocation preview</p>
+          <p className="receipt-kicker">{kicker}</p>
           <h4>{proposal.category_label || proposal.category} → {proposal.target_section}</h4>
         </div>
         <span className="mini-tag vip">{proposal.affected_count} moved</span>
@@ -76,7 +76,7 @@ export function ReallocationPreviewCard({ proposal, onConfirm, onCancel, busy })
   );
 }
 
-export function ChangeHistoryList({ history }) {
+export function ChangeHistoryList({ history, emptyText = "Approved Late RSVP reallocations will be logged here with notified guests." }) {
   return (
     <div className="section-block">
       <div className="section-head">
@@ -84,7 +84,7 @@ export function ChangeHistoryList({ history }) {
         <span className="micro-note">{history?.length || 0} approved</span>
       </div>
       {!history || history.length === 0 ? (
-        <p className="hint-sm">Approved Late RSVP reallocations will be logged here with notified guests.</p>
+        <p className="hint-sm">{emptyText}</p>
       ) : (
         <ul className="ticket-mini-list">
           {history.map((h) => (

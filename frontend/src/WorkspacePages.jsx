@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { CONCERT_TIER_STYLE, OFFICE_CAT_MAP, OFFICE_SECTION_META, getOfficeSectionMap } from "./derive.js";
 import { LANGUAGES } from "./i18n.jsx";
 import { THEMES } from "./themes.jsx";
@@ -202,11 +202,37 @@ export function GuestListPage({ wedding, concert, theme, derived, onSelectTable,
   );
 }
 
-export function AllocationPage({ wedding, concert, theme, busy, onRun, onUndo, onReset, onViewPlan, canUndo }) {
+export function AllocationPage({ wedding, concert, theme, busy, onRun, onMockConcert, onMockGuests, onUndo, onReset, onViewPlan, canUndo }) {
   const isConcert = theme.id === "concert";
   const isOffice = theme.id === "corporate";
   const metrics = wedding.current?.metrics;
   const violations = wedding.current?.violations || [];
+  const tableCap = (wedding.tables || []).reduce((s, tb) => s + (tb.capacity || 0), 0) || 400;
+  const totalCap = isConcert ? (concert?.summary?.total_capacity || 178) : tableCap;
+  const defaultCount = isConcert
+    ? Math.min(totalCap, concert?.tickets?.length || 120)
+    : Math.min(totalCap, wedding.meta?.attending || Math.round(totalCap * 0.6));
+  const [customerCount, setCustomerCount] = useState(defaultCount);
+  const [includeUnpaid, setIncludeUnpaid] = useState(true);
+  const [autoSolve, setAutoSolve] = useState(true);
+  useEffect(() => {
+    setCustomerCount(defaultCount);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [theme.id, totalCap]);
+  const personNoun = isConcert ? "customers" : isOffice ? "employees" : "guests";
+  const personLabel = isConcert
+    ? "Number of customers coming"
+    : isOffice
+    ? "Number of employees / VIPs coming"
+    : "Number of guests coming";
+  const presetCounts = isConcert
+    ? [50, 100, 140, totalCap]
+    : Array.from(new Set([
+        Math.max(20, Math.round(totalCap * 0.25 / 10) * 10),
+        Math.max(40, Math.round(totalCap * 0.5 / 10) * 10),
+        Math.max(60, Math.round(totalCap * 0.75 / 10) * 10),
+        Math.max(80, Math.round(totalCap * 0.85 / 10) * 10),
+      ])).filter((n) => n <= totalCap);
   const rules = isConcert
     ? [
         "Allocate seats strictly by verified ticket payment and category",
@@ -214,7 +240,6 @@ export function AllocationPage({ wedding, concert, theme, busy, onRun, onUndo, o
         "Middle Section: Medium & Premium tickets",
         "Rear Section: Low-payment tickets",
         "Unpaid or partially paid tickets never receive confirmed seats",
-        "No heating, elderly, family, or job-designation rules",
       ]
     : isOffice
     ? [
@@ -223,7 +248,6 @@ export function AllocationPage({ wedding, concert, theme, busy, onRun, onUndo, o
         "Senior Management, Important Clients & Partners in Second Row",
         "Managers & Employers in Middle; Employees & Staff in Rear",
         "Late RSVP never downgrades designation priority",
-        "Zero elderly, family, or heating rules",
       ]
     : theme.isWedding
     ? [
@@ -231,6 +255,7 @@ export function AllocationPage({ wedding, concert, theme, busy, onRun, onUndo, o
         "Separate conflicting uncle pairs at different tables",
         "Reserve wheelchair-accessible tables with clear buffer seats",
         "Elderly guests meet the minimum warmth comfort floor",
+        "Priority 2: Ensure every guest has a good view of the mandap",
         "Optimise front-centre mandap sightlines and Bride/Groom wings",
       ]
     : [
@@ -245,20 +270,91 @@ export function AllocationPage({ wedding, concert, theme, busy, onRun, onUndo, o
     <div className="ws-page-wrap">
       <div className="ws-page-head">
         <div>
-          <h2>Seating Allocation Engine — {theme.label}</h2>
-          <p>Run the dedicated {theme.label} strategy and inspect optimisation health.</p>
+          <h2>Mock Allocation · Seating Allocation Engine — {theme.label}</h2>
+          <p>
+            Choose how many {personNoun} are coming, generate realistic mock data, and run the {theme.label} allocation strategy.
+          </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button type="button" className="btn primary" disabled={busy} onClick={onRun}>
-            {isConcert ? "Allocate by Payment" : "Run Optimisation"}
+            {isConcert ? "Allocate Seat" : "Run Optimisation"}
           </button>
           {!isConcert && (
-            <>
-              <button type="button" className="btn ghost" disabled={busy || !canUndo} onClick={onUndo}>Undo</button>
-              <button type="button" className="btn ghost" disabled={busy} onClick={onReset}>Reset</button>
-            </>
+            <button type="button" className="btn ghost" disabled={busy || !canUndo} onClick={onUndo}>Undo</button>
           )}
-          <button type="button" className="btn ghost" onClick={onViewPlan}>Open Floor Plan</button>
+          <button type="button" className="btn ghost" onClick={onViewPlan}>
+            {isConcert ? "Open Seat Allocation" : "Open Floor Plan"}
+          </button>
+        </div>
+      </div>
+
+      <div className="ws-card" style={{ marginBottom: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 240, flex: "1 1 280px" }}>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: "#4d3e31" }}>
+                {personLabel} (Hall capacity: {totalCap} seats)
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={isConcert ? 2000 : Math.max(totalCap, 1000)}
+                value={customerCount}
+                onChange={(e) => setCustomerCount(Math.max(1, Math.min(isConcert ? 2000 : Math.max(totalCap, 1000), parseInt(e.target.value, 10) || 1)))}
+                style={{ maxWidth: 200, padding: "8px 10px", borderRadius: 8, border: "1px solid #d5c7b5", fontWeight: 700 }}
+              />
+            </label>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {presetCounts.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={`chip-btn${customerCount === n ? " active" : ""}`}
+                  onClick={() => setCustomerCount(n)}
+                >
+                  {n} {personNoun}
+                </button>
+              ))}
+            </div>
+            {isConcert ? (
+              <label className="check-row" style={{ marginTop: 2 }}>
+                <input
+                  type="checkbox"
+                  checked={includeUnpaid}
+                  onChange={(e) => setIncludeUnpaid(e.target.checked)}
+                />
+                <span>Include sample Partial / Unpaid / Cancelled tickets</span>
+              </label>
+            ) : (
+              <label className="check-row" style={{ marginTop: 2 }}>
+                <input
+                  type="checkbox"
+                  checked={autoSolve}
+                  onChange={(e) => setAutoSolve(e.target.checked)}
+                />
+                <span>Auto-allocate seats immediately after generating mock data</span>
+              </label>
+            )}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy || (isConcert ? !onMockConcert : !onMockGuests)}
+              onClick={() =>
+                isConcert
+                  ? onMockConcert?.({ customer_count: customerCount, include_unpaid: includeUnpaid })
+                  : onMockGuests?.({ count: customerCount, autoSolve })
+              }
+            >
+              Mock Data ({customerCount} {personNoun})
+            </button>
+            <span className="micro-note">
+              {customerCount > totalCap
+                ? `Exceeds hall capacity by ${customerCount - totalCap} (${isConcert ? "overflow will be waitlisted" : "may be infeasible"})`
+                : `Fits inside ${totalCap}-seat ${isConcert ? "concert hall" : theme.label.toLowerCase() + " hall"}`}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -275,7 +371,7 @@ export function AllocationPage({ wedding, concert, theme, busy, onRun, onUndo, o
           {isConcert && concert ? (
             <div className="ws-kpi-grid">
               <div><span>Confirmed Seats</span><strong>{concert.summary.confirmed_seats} / {concert.summary.total_capacity}</strong></div>
-              <div><span>Pending / Unpaid</span><strong>{concert.summary.pending_count ?? 0}</strong></div>
+              <div><span>Pending / Unpaid</span><strong>{(concert.summary.status_counts?.Partial ?? 0) + (concert.summary.status_counts?.Unpaid ?? 0)}</strong></div>
               <div><span>Revenue Confirmed</span><strong>₹{Number(concert.summary.revenue_confirmed || 0).toLocaleString("en-IN")}</strong></div>
               <div><span>Rule Check</span><strong className="ws-good">Entitlement Locked</strong></div>
             </div>

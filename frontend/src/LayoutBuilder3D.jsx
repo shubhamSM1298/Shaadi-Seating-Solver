@@ -305,6 +305,59 @@ export default function LayoutBuilder3D({
         const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.08, h + 0.08), accentMat);
         top.position.y = 1.06;
         group.add(top);
+      } else if (it.type === "custom_shape" && it.shape === "circle") {
+        const cyl = new THREE.Mesh(
+          new THREE.CylinderGeometry(Math.min(w, h) / 2, Math.min(w, h) / 2, 0.5, 32),
+          baseMat
+        );
+        cyl.position.y = 0.25;
+        addPick(cyl);
+      } else if (it.type === "room") {
+        const padMat = new THREE.MeshStandardMaterial({
+          color: fillHex,
+          roughness: 0.96,
+          transparent: true,
+          opacity: 0.45,
+          emissive: isSel ? "#1e4d78" : "#000000",
+          emissiveIntensity: isSel ? 0.16 : 0,
+        });
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, h), padMat);
+        pad.position.y = 0.015;
+        pad.receiveShadow = true;
+        pad.userData.itemId = it.id;
+        group.add(pad);
+        pickables.push(pad);
+        const edges = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(w, 0.04, h)),
+          new THREE.LineBasicMaterial({ color: strokeHex })
+        );
+        edges.position.y = 0.025;
+        group.add(edges);
+      } else if (it.type === "stairs") {
+        const isVert = it.stairDir === "v" || (!it.stairDir && h > w);
+        const steps = 7;
+        const maxH = 1.65;
+        for (let s = 0; s < steps; s += 1) {
+          const sh = ((s + 1) / steps) * maxH;
+          const sw = isVert ? w - 0.12 : w / steps;
+          const sd = isVert ? h / steps : h - 0.12;
+          const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), baseMat);
+          if (isVert) {
+            stepMesh.position.set(0, sh / 2, h / 2 - (s + 0.5) * sd);
+          } else {
+            stepMesh.position.set(-w / 2 + (s + 0.5) * sw, sh / 2, 0);
+          }
+          addPick(stepMesh);
+        }
+        // Subtle side stringer handrails
+        const railLen = isVert ? h : w;
+        const railGeo = isVert ? new THREE.BoxGeometry(0.08, maxH * 0.55, railLen) : new THREE.BoxGeometry(railLen, maxH * 0.55, 0.08);
+        for (const sign of [-1, 1]) {
+          const rail = new THREE.Mesh(railGeo, accentMat);
+          if (isVert) rail.position.set(sign * (w / 2 - 0.04), maxH * 0.28, 0);
+          else rail.position.set(0, maxH * 0.28, sign * (h / 2 - 0.04));
+          group.add(rail);
+        }
       } else if (it.type === "dance_floor" || it.type === "dining_area" || it.type === "custom_shape") {
         const mat = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, h), baseMat);
         mat.position.y = 0.04;

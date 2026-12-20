@@ -106,6 +106,7 @@ export default function Dashboard({
   onOpenTable,
   onSeat,
   onOpenConfig,
+  onClearData,
   busy,
 }) {
   const { t } = useI18n();
@@ -280,13 +281,24 @@ export default function Dashboard({
             {isOffice ? "Corporate hierarchy, VIP seating priority & Late RSVP status." : t("dashSubtitle")}
           </p>
         </div>
-        {!hasPlan && (
-          <div className="dash-head-actions">
+        <div className="dash-head-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {!hasPlan && (
             <button type="button" className="btn primary" disabled={busy} onClick={onSeat}>
               {t("seatEveryone")}
             </button>
-          </div>
-        )}
+          )}
+          {onClearData && (
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={busy}
+              onClick={onClearData}
+              style={{ color: "#a82828", borderColor: "rgba(168,40,40,0.38)" }}
+            >
+              Clear Data
+            </button>
+          )}
+        </div>
       </div>
 
       {!hasPlan && (

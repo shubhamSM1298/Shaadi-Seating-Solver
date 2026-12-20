@@ -1,0 +1,22 @@
+Name,Category,Designation,Department,Organisation,VIP Status,Customer Category,Contact Information,RSVP Status
+Ratan Deshmukh,chairman,Chairman,Executive Office,Apex Group,true,Board Advisor,chairman@apex.in,Confirmed
+Sunita Narayan,md,Managing Director,Executive Office,Apex Group,true,Board Advisor,md@apex.in,Confirmed
+Vikram Rao,director,VP Engineering,Engineering,Apex Group,true,None,vikram.rao@apex.in,Confirmed
+Meera Krishnan,director,VP Finance,Finance,Apex Group,true,None,meera.k@apex.in,Confirmed
+Arjun Malhotra,gm,General Manager Ops,Operations,Apex Group,true,None,arjun.m@apex.in,Confirmed
+Kavya Iyer,gm,General Manager Sales,Sales,Apex Group,true,None,kavya.iyer@apex.in,Confirmed
+Hon. Ashok Verma,vip_guest,Chief Guest,External,TechIndia Council,true,Board Advisor,ashok@techindia.org,Confirmed
+Rajeev Menon,important_client,Enterprise CTO,External,FinEdge Ltd,true,Enterprise Client,rajeev@finedge.com,Confirmed
+Shreya Patel,important_client,Head of Procurement,External,Orion Retail,true,Key Account,shreya@orion.in,Late RSVP
+Karan Kapoor,business_partner,Managing Partner,External,Summit Ventures,true,Strategic Partner,karan@summit.vc,Confirmed
+Nandini Joshi,senior_mgmt,Senior Director HR,HR,Apex Group,false,None,nandini@apex.in,Confirmed
+Deepak Sharma,dept_head,Head of Legal,Legal,Apex Group,false,None,deepak@apex.in,Confirmed
+Pallavi Nair,dept_head,Head of Product,Product,Apex Group,false,None,pallavi@apex.in,Confirmed
+Siddharth Gupta,manager,Engineering Manager,Engineering,Apex Group,false,None,sid.g@apex.in,Confirmed
+Anjali Bose,manager,Finance Manager,Finance,Apex Group,false,None,anjali@apex.in,Confirmed
+Rohan Kulkarni,employee,Software Engineer,Engineering,Apex Group,false,None,rohan@apex.in,Confirmed
+Diya Reddy,employee,Product Designer,Product,Apex Group,false,None,diya@apex.in,Confirmed
+Omkar Pawar,employee,Data Analyst,Finance,Apex Group,false,None,omkar@apex.in,Confirmed
+Sneha Tiwari,staff,Admin Coordinator,Operations,Apex Group,false,None,sneha.t@apex.in,Confirmed
+Manoj Kumar,staff,AV Support,Operations,Apex Group,false,None,manoj@apex.in,Confirmed
+Ritu Jain,other_corporate,Media Guest,External,BizDaily,false,None,ritu@bizdaily.in,Confirmed

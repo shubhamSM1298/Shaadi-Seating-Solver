@@ -25,6 +25,7 @@ const PALETTE_GROUPS = [
       { type: "dining_area", label: "Dining area", short: "Dining", w: 7.0, h: 2.4, color: "#e5f4ec", stroke: "#25704c", category: "zone" },
       { type: "reception_desk", label: "Reception desk", short: "Recep.", w: 3.6, h: 1.1, color: "#e6f0f7", stroke: "#3b6f99", category: "zone" },
       { type: "dance_floor", label: "Dance floor", short: "Dance", w: 6.0, h: 6.0, color: "#f8edf4", stroke: "#6d2d6e", category: "zone" },
+      { type: "room", label: "Room / Area", short: "Room", w: 8.0, h: 6.0, color: "#f4f7fa", stroke: "#64748b", category: "zone" },
     ],
   },
   {
@@ -34,6 +35,7 @@ const PALETTE_GROUPS = [
       { type: "exit", label: "Exit", short: "Exit", w: 2.4, h: 0.7, color: "#e6f0f7", stroke: "#3b6f99", category: "door", doorType: "Standard Exit", accessible: true },
       { type: "door", label: "Door", short: "Door", w: 1.8, h: 0.55, color: "#f2e6d3", stroke: "#5f4f41", category: "door", doorType: "Single Door", accessible: true },
       { type: "emergency_exit", label: "Emergency exit", short: "Emerg.", w: 2.4, h: 0.7, color: "#fce9e9", stroke: "#a82828", category: "door", doorType: "Emergency Exit", accessible: true },
+      { type: "stairs", label: "Stairs / Escalator", short: "Stairs", w: 3.2, h: 1.2, color: "#f1f5f9", stroke: "#475569", category: "access" },
       { type: "pillar", label: "Pillar", short: "Pillar", w: 0.9, h: 0.9, color: "#d5c7b5", stroke: "#5f4f41", category: "structure" },
       { type: "wall", label: "Wall", short: "Wall", w: 8.0, h: 0.4, color: "#8a7562", stroke: "#271d16", category: "structure" },
       { type: "partition", label: "Partition", short: "Part.", w: 5.0, h: 0.25, color: "#cfb99d", stroke: "#5f4f41", category: "structure" },
@@ -365,6 +367,231 @@ function BtnIcon({ name }) {
   return null;
 }
 
+function parseSvgShapesToItems(svgText, hallW, hallH) {
+  try {
+    const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
+    const root = doc.querySelector("svg");
+    if (!root) return [];
+    const vb = (root.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+    const sw = (vb.length === 4 && vb[2] > 0) ? vb[2] : parseFloat(root.getAttribute("width")) || 1000;
+    const sh = (vb.length === 4 && vb[3] > 0) ? vb[3] : parseFloat(root.getAttribute("height")) || 700;
+    const ox = vb.length === 4 ? vb[0] : 0;
+    const oy = vb.length === 4 ? vb[1] : 0;
+    const sx = hallW / sw;
+    const sy = hallH / sh;
+    const out = [];
+    let tIdx = 1;
+    let dIdx = 1;
+    let sIdx = 1;
+
+    // Circles / Ellipses -> round tables
+    for (const el of doc.querySelectorAll("circle, ellipse")) {
+      const cx = (parseFloat(el.getAttribute("cx")) - ox) * sx;
+      const cy = (parseFloat(el.getAttribute("cy")) - oy) * sy;
+      const rx = parseFloat(el.getAttribute("r") || el.getAttribute("rx")) * sx;
+      const ry = parseFloat(el.getAttribute("r") || el.getAttribute("ry")) * sy;
+      const diam = Math.max(rx, ry) * 2;
+      if (diam >= 0.8 && diam <= 5.5 && cx > 0 && cx < hallW && cy > 0 && cy < hallH) {
+        const id = `T${String(tIdx).padStart(2, "0")}`;
+        out.push({
+          id,
+          type: "round_table",
+          label: id,
+          x: round1(cx),
+          y: round1(cy),
+          w: round1(clamp(diam, 1.4, 3.6)),
+          h: round1(clamp(diam, 1.4, 3.6)),
+          rotation: 0,
+          capacity: 8,
+          chairs: 8,
+          accessible: false,
+          color: "#fffdf8",
+          stroke: "#c4412a",
+        });
+        tIdx += 1;
+      }
+    }
+
+    // Large rects -> Stage; wide thin edge rects -> Doors
+    for (const el of doc.querySelectorAll("rect")) {
+      const w = parseFloat(el.getAttribute("width")) * sx;
+      const h = parseFloat(el.getAttribute("height")) * sy;
+      const x = (parseFloat(el.getAttribute("x") || 0) - ox) * sx + w / 2;
+      const y = (parseFloat(el.getAttribute("y") || 0) - oy) * sy + h / 2;
+      // Skip outer background frame
+      if (w >= hallW * 0.85 && h >= hallH * 0.85) continue;
+      if (w >= 4.0 && h >= 1.8 && h <= 8.0 && w <= hallW * 0.6) {
+        out.push({
+          id: `STG${sIdx}`,
+          type: "stage",
+          label: "STAGE",
+          x: round1(x),
+          y: round1(y),
+          w: round1(w),
+          h: round1(h),
+          rotation: 0,
+          color: "#e3ebf3",
+          stroke: "#1e4d78",
+        });
+        sIdx += 1;
+      } else if ((h <= 0.9 && w >= 1.2 && w <= 6.0) || (w <= 0.9 && h >= 1.2 && h <= 6.0)) {
+        const isVert = w < h;
+        const onBottom = y > hallH * 0.82;
+        out.push({
+          id: `D${dIdx}`,
+          type: onBottom ? "entrance" : "door",
+          label: onBottom ? "Entrance" : `Door ${dIdx}`,
+          x: round1(x),
+          y: round1(y),
+          w: round1(isVert ? h : w),
+          h: round1(Math.max(0.5, isVert ? w : h)),
+          rotation: isVert ? 90 : 0,
+          doorType: onBottom ? "Main Entrance" : "Hall Door",
+          accessible: true,
+          color: onBottom ? "#e5f4ec" : "#f2e6d3",
+          stroke: onBottom ? "#25704c" : "#5f4f41",
+        });
+        dIdx += 1;
+      }
+    }
+    return out.slice(0, 120);
+  } catch {
+    return [];
+  }
+}
+
+function generateAutoLayoutItems({
+  bounds,
+  style = "rows",
+  tableCount = 16,
+  seatsPerTable = 8,
+  includeStage = true,
+  includeDoors = true,
+  isWedding = true,
+}) {
+  const bx = bounds.x;
+  const by = bounds.y;
+  const bw = Math.max(12, bounds.w);
+  const bh = Math.max(10, bounds.h);
+  const cx = bx + bw / 2;
+  const out = [];
+
+  if (includeStage) {
+    const sw = clamp(bw * 0.28, 4.5, 11.0);
+    const sh = clamp(bh * 0.14, 2.2, 4.0);
+    out.push({
+      id: isWedding && style === "mandap" ? "MANDAP" : "STG1",
+      type: isWedding && style === "mandap" ? "mandap" : "stage",
+      label: isWedding && style === "mandap" ? "MANDAP" : "STAGE",
+      x: round1(cx),
+      y: round1(by + sh / 2 + 0.8),
+      w: round1(sw),
+      h: round1(sh),
+      rotation: 0,
+      color: isWedding && style === "mandap" ? "#fde8c9" : "#e3ebf3",
+      stroke: isWedding && style === "mandap" ? "#b8442f" : "#1e4d78",
+    });
+  }
+
+  if (includeDoors) {
+    out.push(
+      {
+        id: "ENT1",
+        type: "entrance",
+        label: "Main Entrance",
+        x: round1(cx),
+        y: round1(by + bh - 0.4),
+        w: round1(clamp(bw * 0.12, 2.4, 4.2)),
+        h: 0.65,
+        rotation: 0,
+        doorType: "Main Entrance",
+        accessible: true,
+        color: "#e5f4ec",
+        stroke: "#25704c",
+      },
+      {
+        id: "EX1",
+        type: "emergency_exit",
+        label: "Emergency Exit",
+        x: round1(bx + 0.45),
+        y: round1(by + bh * 0.45),
+        w: 2.2,
+        h: 0.6,
+        rotation: 90,
+        doorType: "Emergency Exit",
+        accessible: true,
+        color: "#fce9e9",
+        stroke: "#a82828",
+      },
+      {
+        id: "EX2",
+        type: "emergency_exit",
+        label: "Emergency Exit",
+        x: round1(bx + bw - 0.45),
+        y: round1(by + bh * 0.45),
+        w: 2.2,
+        h: 0.6,
+        rotation: 90,
+        doorType: "Emergency Exit",
+        accessible: true,
+        color: "#fce9e9",
+        stroke: "#a82828",
+      }
+    );
+  }
+
+  const topY = by + (includeStage ? clamp(bh * 0.14, 2.2, 4.0) + 2.9 : 2.2);
+  const botY = by + bh - (includeDoors ? 2.6 : 1.8);
+  const usableH = Math.max(4, botY - topY);
+  const leftX = bx + 2.4;
+  const rightX = bx + bw - 2.4;
+  const aisleGap = clamp(bw * 0.09, 2.4, 4.2);
+
+  const n = clamp(Math.round(tableCount), 1, 64);
+  const cols = Math.max(2, Math.ceil(Math.sqrt(n * (bw / Math.max(6, usableH)))));
+  const rows = Math.max(1, Math.ceil(n / cols));
+  const rowStep = rows > 1 ? usableH / (rows - 1) : 0;
+
+  let idx = 1;
+  for (let r = 0; r < rows && idx <= n; r += 1) {
+    const inThisRow = Math.min(cols, n - (idx - 1));
+    const half = Math.ceil(inThisRow / 2);
+    const baseY = rows === 1 ? topY + usableH / 2 : topY + r * rowStep;
+
+    for (let i = 0; i < inThisRow && idx <= n; i += 1) {
+      const isLeft = i < half;
+      const sideCount = isLeft ? half : inThisRow - half;
+      const sideIdx = isLeft ? i : i - half;
+      const sideSpan = Math.max(1, (rightX - leftX - aisleGap) / 2);
+      const x = isLeft
+        ? leftX + (sideCount === 1 ? sideSpan * 0.5 : (sideIdx / (sideCount - 1)) * (sideSpan - 0.8))
+        : cx + aisleGap / 2 + 0.4 + (sideCount === 1 ? sideSpan * 0.5 : (sideIdx / (sideCount - 1)) * (sideSpan - 0.8));
+      const arcOffset =
+        style === "mandap" ? ((isLeft ? sideCount - 1 - sideIdx : sideIdx) / Math.max(1, sideCount)) * 0.9 : 0;
+      const isRect = style === "office";
+      const id = `T${String(idx).padStart(2, "0")}`;
+      const accessible = isLeft ? sideIdx === sideCount - 1 : sideIdx === 0;
+      out.push({
+        id,
+        type: isRect ? "rect_table" : "round_table",
+        label: id,
+        x: round1(clamp(x, leftX, rightX)),
+        y: round1(clamp(baseY + arcOffset, topY, botY)),
+        w: isRect ? 3.0 : 2.1,
+        h: isRect ? 1.3 : 2.1,
+        rotation: 0,
+        capacity: seatsPerTable,
+        chairs: seatsPerTable,
+        accessible,
+        color: "#fffdf8",
+        stroke: accessible ? "#18707a" : isRect ? "#1e4d78" : "#c4412a",
+      });
+      idx += 1;
+    }
+  }
+  return out;
+}
+
 function loadSavedTemplates() {
   try {
     const raw = localStorage.getItem(TEMPLATES_KEY);
@@ -441,6 +668,11 @@ export default function LayoutBuilder({
   const [saveDialog, setSaveDialog] = useState(null); // { mode: "layout" | "template", name: string, error: string }
   const [manageOpen, setManageOpen] = useState(false);
   const [confirmDelId, setConfirmDelId] = useState(null); // id waiting for delete confirm
+  const [autoStyle, setAutoStyle] = useState(String(activeThemeLabel).toLowerCase() === "office" ? "office" : "mandap");
+  const [autoTables, setAutoTables] = useState(16);
+  const [autoSeats, setAutoSeats] = useState(8);
+  const [autoIncludeStage, setAutoIncludeStage] = useState(true);
+  const [autoIncludeDoors, setAutoIncludeDoors] = useState(true);
   const [statusMsg, setStatusMsg] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -864,6 +1096,62 @@ export default function LayoutBuilder({
     );
   };
 
+  const handleAutoArrangeOnPlan = () => {
+    const bounds = bgImg
+      ? { x: Number(bgImg.x) || 0, y: Number(bgImg.y) || 0, w: Number(bgImg.w) || hallW, h: Number(bgImg.h) || hallH }
+      : { x: 0, y: 0, w: hallW, h: hallH };
+    const generated = generateAutoLayoutItems({
+      bounds,
+      style: autoStyle,
+      tableCount: autoTables,
+      seatsPerTable: autoSeats,
+      includeStage: autoIncludeStage,
+      includeDoors: autoIncludeDoors,
+      isWedding: String(activeThemeLabel).toLowerCase() === "wedding",
+    });
+    commit(generated);
+    setSelectedIds([]);
+    setBuilderDim("2d");
+    setStatusMsg(
+      `Auto-arranged ${autoTables} tables (${autoTables * autoSeats} seats)${autoIncludeStage ? " + focal stage" : ""}${autoIncludeDoors ? " + entrance & emergency exits" : ""} ${bgImg ? "over your imported plan" : "inside hall bounds"}. Press Ctrl+Z to undo.`
+    );
+  };
+
+  const [analyzingImg, setAnalyzingImg] = useState(false);
+
+  const runImageAnalysis = async (dataUrl, fileName, w = hallW, h = hallH, seats = autoSeats) => {
+    setAnalyzingImg(true);
+    setStatusMsg(`Scanning "${fileName}" for round tables, stage, and entrances…`);
+    try {
+      const res = await api.analyzeLayoutImage({
+        image_b64: dataUrl,
+        hall_width_m: Number(w) || 50,
+        hall_height_m: Number(h) || 32,
+        default_seats: Number(seats) || 12,
+      });
+      if (res?.items?.length) {
+        commit(res.items);
+        setSelectedIds([]);
+        const parts = [`${res.detected_tables} table(s)`];
+        if (res.detected_stages) parts.push(`${res.detected_stages} stage`);
+        if (res.detected_dance_floors) parts.push(`${res.detected_dance_floors} dance floor`);
+        if (res.detected_doors) parts.push(`${res.detected_doors} door(s)`);
+        if (res.detected_stairs) parts.push(`${res.detected_stairs} stair/escalator(s)`);
+        if (res.detected_walls) parts.push(`${res.detected_walls} wall(s)`);
+        if (res.detected_rooms) parts.push(`${res.detected_rooms} room(s)`);
+        setStatusMsg(
+          `Built floor plan from "${fileName}": ${parts.join(", ")}. Drag or edit any element (Ctrl+Z to undo).`
+        );
+      } else {
+        setStatusMsg(`Imported "${fileName}" — no clear table circles detected. Use Auto-Arrange in the right panel to place seating.`);
+      }
+    } catch (err) {
+      setStatusMsg(`Imported "${fileName}" as reference background (auto-detect failed: ${err.message}).`);
+    } finally {
+      setAnalyzingImg(false);
+    }
+  };
+
   const handleImportFile = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -878,10 +1166,51 @@ export default function LayoutBuilder({
       y: 0,
       w: hallW,
       h: hallH,
-      opacity: 0.45,
+      opacity: 0.42,
       locked: false,
+      dataUrl: null,
     });
-    setStatusMsg(`Imported "${file.name}" as reference background.`);
+    // Deselect objects so the Reference Floor Plan + Auto-Arrange controls open immediately!
+    setSelectedIds([]);
+    setBuilderDim("2d");
+
+    if (ext === "svg") {
+      file.text().then((svgText) => {
+        const extracted = parseSvgShapesToItems(svgText, hallW, hallH);
+        if (extracted.length > 0) {
+          commit(extracted);
+          setStatusMsg(`Imported "${file.name}" and extracted ${extracted.length} shape(s) (tables/stage/doors). Use Auto-Arrange in the right panel to refine.`);
+        } else {
+          setStatusMsg(`Imported "${file.name}" as reference background. Click "Auto-Arrange on Plan" in the right panel to place seating over it.`);
+        }
+      }).catch(() => {
+        setStatusMsg(`Imported "${file.name}" as reference background. Click "Auto-Arrange on Plan" in the right panel.`);
+      });
+    } else if (["png", "jpg", "jpeg", "webp"].includes(ext)) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        const imgProbe = new Image();
+        imgProbe.onload = () => {
+          // Match hall width/height proportion cleanly to the imported drawing
+          const aspect = imgProbe.height / Math.max(1, imgProbe.width);
+          const nextW = 50;
+          const nextH = clamp(Math.round(nextW * aspect), 18, 60);
+          setHallW(nextW);
+          setHallH(nextH);
+          setBgImg((prev) => (prev ? { ...prev, w: nextW, h: nextH, dataUrl } : prev));
+          runImageAnalysis(dataUrl, file.name, nextW, nextH, 12);
+        };
+        imgProbe.onerror = () => {
+          setBgImg((prev) => (prev ? { ...prev, dataUrl } : prev));
+          runImageAnalysis(dataUrl, file.name, hallW, hallH, 12);
+        };
+        imgProbe.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    } else {
+      setStatusMsg(`Imported "${file.name}" as a PDF reference background. Click "Auto-Arrange on Plan" in the right panel to place seating over it.`);
+    }
     e.target.value = "";
   };
 
@@ -1255,7 +1584,7 @@ export default function LayoutBuilder({
         style={{ cursor: panTool ? "grab" : interactionMode === "drag" ? "move" : "pointer" }}
       >
         {renderChairs()}
-        {it.type === "round_table" ? (
+        {it.type === "round_table" || (it.type === "custom_shape" && it.shape === "circle") ? (
           <ellipse cx="0" cy="0" rx={w / 2} ry={h / 2} fill={it.color} stroke={strokeCol} strokeWidth={sw} strokeDasharray={isBad ? "4 3" : undefined} />
         ) : it.type === "pillar" ? (
           <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="3" fill={it.color} stroke={strokeCol} strokeWidth={sw} />
@@ -1272,6 +1601,42 @@ export default function LayoutBuilder({
             <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="6" fill={it.color} stroke={strokeCol} strokeWidth={sw} />
             <rect x={-w * 0.32} y={-h * 0.32} width={w * 0.64} height={h * 0.64} rx="4" fill="none" stroke={it.stroke} strokeWidth="1.2" strokeDasharray="4 3" />
             <circle cx="0" cy="0" r={Math.min(w, h) * 0.14} fill="#c4412a" opacity="0.25" />
+          </>
+        ) : it.type === "room" ? (
+          <rect
+            x={-w / 2}
+            y={-h / 2}
+            width={w}
+            height={h}
+            rx="4"
+            fill={it.color}
+            fillOpacity="0.48"
+            stroke={strokeCol}
+            strokeWidth={isSel ? 2.4 : 1.4}
+            strokeDasharray="6 4"
+          />
+        ) : it.type === "stairs" ? (
+          <>
+            <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="2" fill={it.color} stroke={strokeCol} strokeWidth={sw} />
+            {(it.stairDir === "v" || (!it.stairDir && h > w)) ? (
+              <>
+                {Array.from({ length: Math.max(4, Math.min(12, Math.floor(h / 7))) }).map((_, si, arr) => {
+                  const ty = -h / 2 + ((si + 1) / (arr.length + 1)) * h;
+                  return <line key={si} x1={-w / 2 + 2} y1={ty} x2={w / 2 - 2} y2={ty} stroke={strokeCol} strokeWidth="1.1" opacity="0.72" />;
+                })}
+                <line x1="0" y1={h * 0.32} x2="0" y2={-h * 0.32} stroke={strokeCol} strokeWidth="1.2" opacity="0.85" />
+                <polyline points={`-4,${-h * 0.2} 0,${-h * 0.34} 4,${-h * 0.2}`} fill="none" stroke={strokeCol} strokeWidth="1.2" opacity="0.85" />
+              </>
+            ) : (
+              <>
+                {Array.from({ length: Math.max(5, Math.min(14, Math.floor(w / 7))) }).map((_, si, arr) => {
+                  const tx = -w / 2 + ((si + 1) / (arr.length + 1)) * w;
+                  return <line key={si} x1={tx} y1={-h / 2 + 2} x2={tx} y2={h / 2 - 2} stroke={strokeCol} strokeWidth="1.1" opacity="0.72" />;
+                })}
+                <line x1={-w * 0.34} y1="0" x2={w * 0.34} y2="0" stroke={strokeCol} strokeWidth="1.2" opacity="0.85" />
+                <polyline points={`${w * 0.2},-4 ${w * 0.35},0 ${w * 0.2},4`} fill="none" stroke={strokeCol} strokeWidth="1.2" opacity="0.85" />
+              </>
+            )}
           </>
         ) : (
           <rect
@@ -1290,13 +1655,13 @@ export default function LayoutBuilder({
         {/* Label */}
         {it.type !== "pillar" && it.type !== "wall" && it.type !== "partition" && (
           <text
-            x="0"
-            y={it.type === "measurement" ? -8 : 1}
-            textAnchor="middle"
+            x={it.type === "room" ? -w / 2 + 8 : 0}
+            y={it.type === "measurement" ? -8 : it.type === "room" ? -h / 2 + 12 : 1}
+            textAnchor={it.type === "room" ? "start" : "middle"}
             dominantBaseline="middle"
-            fontSize={it.type === "text_label" ? 13 : 10.5}
+            fontSize={it.type === "text_label" ? 13 : it.type === "stairs" ? 9 : it.type === "room" ? 10 : 10.5}
             fontWeight="700"
-            fill={it.type === "wall" ? "#fff" : "#271d16"}
+            fill={it.type === "room" ? strokeCol : "#271d16"}
             style={{ pointerEvents: "none", userSelect: "none" }}
           >
             {it.label}
@@ -1637,9 +2002,11 @@ export default function LayoutBuilder({
                 );
               })}
 
-              {/* Render Zones first, then everything else */}
-              {items.filter((it) => PALETTE_MAP[it.type]?.category === "zone").map(renderCanvasObject)}
-              {items.filter((it) => PALETTE_MAP[it.type]?.category !== "zone").map(renderCanvasObject)}
+              {/* Render Rooms first, then Zones, then Stairs/Walls/Doors, then Stage & Tables */}
+              {items.filter((it) => it.type === "room").map(renderCanvasObject)}
+              {items.filter((it) => it.type !== "room" && PALETTE_MAP[it.type]?.category === "zone").map(renderCanvasObject)}
+              {items.filter((it) => PALETTE_MAP[it.type]?.category === "structure" || PALETTE_MAP[it.type]?.category === "access").map(renderCanvasObject)}
+              {items.filter((it) => it.type !== "room" && !["zone", "structure", "access"].includes(PALETTE_MAP[it.type]?.category)).map(renderCanvasObject)}
                 </svg>
               </div>
             </div>
@@ -1759,14 +2126,51 @@ export default function LayoutBuilder({
                   <label className="leb-check">
                     <input type="checkbox" checked={bgImg.locked} onChange={(e) => setBgImg((b) => ({ ...b, locked: e.target.checked }))} /> Lock background layer
                   </label>
+                  {bgImg.dataUrl && (
+                    <button
+                      type="button"
+                      className="btn primary lb-sm"
+                      disabled={analyzingImg}
+                      onClick={() => runImageAnalysis(bgImg.dataUrl, bgImg.name, hallW, hallH, autoSeats)}
+                    >
+                      {analyzingImg ? "Scanning image…" : "Rebuild from Image"}
+                    </button>
+                  )}
                   <button type="button" className="chip-btn leb-del" onClick={() => setBgImg(null)}>Remove Background</button>
+                  <p className="lb-panel-hint" style={{ marginTop: 6 }}>
+                    Tables, chairs &amp; circular stage are auto-detected from crisp PNG/JPG floor plans (and vector SVG shapes). Use <strong>Auto-Arrange</strong> below to fine-tune.
+                  </p>
                 </>
               ) : (
                 <button type="button" className="btn ghost lb-sm" onClick={() => fileRef.current?.click()}>
                   Upload PNG / JPG / SVG / PDF
                 </button>
               )}
-              <p className="lb-panel-hint">Shift+click multiple objects to align or distribute. Press Ctrl+Z to undo or Delete to remove.</p>
+
+              <hr className="lb-hr" />
+              <h4>Auto-Arrange Tables &amp; Doors</h4>
+              <label>Layout Style
+                <select value={autoStyle} onChange={(e) => setAutoStyle(e.target.value)}>
+                  <option value="mandap">Mandap Fan (Round)</option>
+                  <option value="rows">Banquet Rows (Round)</option>
+                  <option value="office">Executive Office (Rect)</option>
+                </select>
+              </label>
+              <div className="lb-prop-row">
+                <label>Tables<input type="number" min="1" max="60" value={autoTables} onChange={(e) => setAutoTables(clamp(Number(e.target.value) || 1, 1, 60))} /></label>
+                <label>Seats / Table<input type="number" min="2" max="14" value={autoSeats} onChange={(e) => setAutoSeats(clamp(Number(e.target.value) || 2, 2, 14))} /></label>
+              </div>
+              <label className="leb-check">
+                <input type="checkbox" checked={autoIncludeStage} onChange={(e) => setAutoIncludeStage(e.target.checked)} /> Include Stage / Mandap
+              </label>
+              <label className="leb-check">
+                <input type="checkbox" checked={autoIncludeDoors} onChange={(e) => setAutoIncludeDoors(e.target.checked)} /> Include Entrance &amp; Exits
+              </label>
+              <button type="button" className="btn primary lb-sm" onClick={handleAutoArrangeOnPlan}>
+                Auto-Arrange on Plan
+              </button>
+
+              <p className="lb-panel-hint">Shift+click multiple objects to align or distribute. Press Ctrl+C/V to copy-paste or Ctrl+Z to undo.</p>
             </div>
           )}
 

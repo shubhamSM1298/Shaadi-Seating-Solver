@@ -31,9 +31,9 @@ WEDDING_WEIGHTS = ScoreWeights(
     priority=0.22,            # VIP & grandparent mandap visibility
     group_togetherness=0.20,  # family intact + Bride/Groom wing clustering
     accessibility=0.14,       # wheelchair accessible + walking comfort
-    viewing_quality=0.20,     # front-centre mandap sightlines
-    preference=0.18,          # winter comfort & cold draft shielding
-    table_utilisation=0.06,   # keep comfortable aisle spacing
+    viewing_quality=0.24,     # Priority 2: good front-centre mandap view for all guests
+    preference=0.16,          # winter comfort & cold draft shielding
+    table_utilisation=0.04,   # keep comfortable aisle spacing
     conflict_penalty=80.0,
     movement_penalty=1.0,
     violation_penalty=100.0,
@@ -50,7 +50,7 @@ def _wedding_pair_score(fam: Dict[str, Any], tbl: Dict[str, Any], g: Dict[str, f
     is_family = 1 if fam.get("group_type", "family") == "family" else 0
 
     comfort_term = 10.0 * (size + 3.0 * elderly + 2.5 * wc + 1.0 * children) * g["warmth"]
-    vis_term = 3.2 * (0.8 * size + 2.8 * vip * size + 2.0 * elderly + 1.5 * is_couple) * g["visibility"]
+    vis_term = 6.5 * (1.0 * size + 2.8 * vip * size + 2.0 * elderly + 1.5 * is_couple) * g["visibility"]
     draft_term = -2.8 * (0.6 * size + 2.5 * elderly + 1.8 * children + 1.2 * wc) * (100.0 - g["draft_shield"])
     walk_term = 1.6 * (0.25 * size + 2.2 * elderly + 2.5 * wc + 1.2 * children) * g["walk_comfort"]
 

@@ -3,8 +3,8 @@ import { LANGUAGES, useI18n } from "./i18n.jsx";
 
 const WP_I18N = {
   en: {
-    brandTitle: "Event Seating Management System",
-    brandSub: "Intelligent multi-event floor planning & allocation",
+    brandTitle: "Event Seating Studio",
+    brandSub: "Smart event layouts",
     navHome: "Home",
     navFeatures: "Features",
     navAbout: "About",
@@ -39,8 +39,8 @@ const WP_I18N = {
     banquetCta: "Explore Banquet",
   },
   hi: {
-    brandTitle: "इवेंट सीटिंग प्रबंधन प्रणाली",
-    brandSub: "स्मार्ट बहु-इवेंट फ्लोर प्लानिंग और आवंटन",
+    brandTitle: "इवेंट सीटिंग स्टूडियो",
+    brandSub: "स्मार्ट इवेंट लेआउट",
     navHome: "होम",
     navFeatures: "विशेषताएँ",
     navAbout: "हमारे बारे में",
@@ -75,8 +75,8 @@ const WP_I18N = {
     banquetCta: "बैंक्वेट देखें",
   },
   kn: {
-    brandTitle: "ಈವೆಂಟ್ ಸೀಟಿಂಗ್ ನಿರ್ವಹಣಾ ವ್ಯವಸ್ಥೆ",
-    brandSub: "ಸ್ಮಾರ್ಟ್ ಬಹು-ಈವೆಂಟ್ ಫ್ಲೋರ್ ಪ್ಲಾನಿಂಗ್ ಮತ್ತು ಹಂಚಿಕೆ",
+    brandTitle: "ಈವೆಂಟ್ ಸೀಟಿಂಗ್ ಸ್ಟುಡಿಯೋ",
+    brandSub: "ಸ್ಮಾರ್ಟ್ ಈವೆಂಟ್ ಲೇಔಟ್",
     navHome: "ಮುಖಪುಟ",
     navFeatures: "ವೈಶಿಷ್ಟ್ಯಗಳು",
     navAbout: "ಕುರಿತು",
@@ -109,10 +109,43 @@ const WP_I18N = {
     banquetTitle: "ಬ್ಯಾಂಕ್ವೆಟ್",
     banquetDesc: "ಡೈನಿಂಗ್ ಟೇಬಲ್, ಕುಟುಂಬಗಳು, ಕಾರ್ಪೊರೇಟ್ ಗುಂಪುಗಳು ಮತ್ತು VIP ಅತಿಥಿಗಳು.",
     banquetCta: "ಬ್ಯಾಂಕ್ವೆಟ್ ತೆರೆಯಿರಿ",
+    metric1: "ಸ್ವತಂತ್ರ ಈವೆಂಟ್ ಎಂಜಿನ್‌ಗಳು",
+    metric2: "CP-SAT ಮತ್ತು ಗ್ರೀಡಿ ವಾರ್ಮ್-ಸ್ಟಾರ್ಟ್",
+    metric3: "ಲೈವ್ ಫ್ಲೋರ್ ಪ್ಲಾನ್ + ದೃಷ್ಟಿರೇಖೆ",
+    metric4Title: "7 ಭಾಷೆಗಳು",
+    metric4: "ಇಂಗ್ಲಿಷ್ ಮತ್ತು ಭಾರತೀಯ ಲಿಪಿಗಳು",
+    previewLabel: "ಸ್ಟುಡಿಯೋ ವರ್ಕ್‌ಸ್ಪೇಸ್ · ಲೈವ್ ಪೂರ್ವವೀಕ್ಷಣೆ",
+    weddingTag: "ಕುಟುಂಬ & ಮಂಟಪ",
+    weddingHighlights: ["ಮುಂಭಾಗದ ಮಂಟಪ ದೃಷ್ಟಿರೇಖೆ", "ವೀಲ್‌ಚೇರ್ & ಹಿರಿಯರ ಸೌಕರ್ಯ", "ವಿರೋಧಿಗಳ ಪ್ರತ್ಯೇಕತೆ"],
+    officeTag: "ಶ್ರೇಣಿ & VIP",
+    officeHighlights: ["ಅಧ್ಯಕ್ಷರಿಂದ ಸಿಬ್ಬಂದಿವರೆಗೆ ಶ್ರೇಣಿ", "ಮುಂದಿನ ಸಾಲಿನ VIP ಆದ್ಯತೆ", "ತಡ RSVP ಕನಿಷ್ಠ ಬದಲಾವಣೆ"],
+    concertTag: "ಪಾವತಿ ಹಂತಗಳು",
+    concertHighlights: ["VIP ಪ್ಲಾಟಿನಂ, ಗೋಲ್ಡ್ & ಹೈ", "ಪಾವತಿ ಖಚಿತಪಡಿಸಿದ ಪ್ರವೇಶ", "ಮರುಪಾವತಿ & ಸೀಟು ಬಿಡುಗಡೆ"],
+    banquetTag: "ಡೈನಿಂಗ್ ಗುಂಪುಗಳು",
+    banquetHighlights: ["ಅತ್ಯುತ್ತಮ ಟೇಬಲ್ ಬಳಕೆ", "ಗುಂಪು & VIP ಜೋಡಣೆ", "ಸುಗಮ ಡೈನಿಂಗ್ ಮಾರ್ಗಗಳು"],
+    builderPills: ["ದುಂಡು, ಆಯತ & ಚೌಕ ಮೇಜುಗಳು", "ವೇದಿಕೆ & ಮಂಟಪ", "ಬಾಗಿಲು, ಗೋಡೆ & ವಿಭಜನೆ", "PNG / JPG / SVG / PDF ಆಮದು", "ತಿರುಗಿಸಿ, ಗಾತ್ರ ಬದಲಿಸಿ & ಹೊಂದಿಸಿ", "PNG & PDF ರಫ್ತು"],
+    featKicker: "ವೇದಿಕೆ ಸಾಮರ್ಥ್ಯಗಳು",
+    featTitle: "ನೈಜ ಆಯೋಜಕರು ಮತ್ತು ಸಂಕೀರ್ಣ ನಿಯಮಗಳಿಗಾಗಿ ನಿರ್ಮಿತ",
+    feats: [
+      ["ಹಂಚಿದ ಆಪ್ಟಿಮೈಸೇಶನ್ ಎಂಜಿನ್", "ಗ್ರೀಡಿ ವಾರ್ಮ್-ಸ್ಟಾರ್ಟ್ + OR-Tools CP-SAT ನಕಲಿ ಹಂಚಿಕೆ ಇಲ್ಲದ, ಕಠಿಣ ನಿಯಮಗಳ ಖಚಿತತೆಯ ವೇಗದ ಫಲಿತಾಂಶ ನೀಡುತ್ತದೆ."],
+      ["ತಡ RSVP ಮರುಹಂಚಿಕೆ", "ಬದಲಾವಣೆಗಳನ್ನು ಅನ್ವಯಿಸುವ ಮೊದಲು ಕನಿಷ್ಠ ಸೀಟು ಚಲನೆಗಳನ್ನು ಪೂರ್ವವೀಕ್ಷಿಸಿ. VIP ಮತ್ತು ಪಾವತಿ ಮಾಡಿದ ಅತಿಥಿಗಳನ್ನು ಹಿಂದೆ ಕಳಿಸುವುದಿಲ್ಲ."],
+      ["ಡೈನಾಮಿಕ್ ನೋಂದಣಿ", "ಥೀಮ್-ನಿರ್ದಿಷ್ಟ ವರ್ಗಗಳು, ಕುಟುಂಬ/ಗುಂಪು ಬಿಲ್ಡರ್, ಕಸ್ಟಮ್ ಫೀಲ್ಡ್‌ಗಳು ಮತ್ತು CSV/JSON ಆಮದಿನೊಂದಿಗೆ ಬಹು-ಹಂತದ ನೋಂದಣಿ."],
+      ["2D ಮತ್ತು 3D ದೃಶ್ಯ ಪರಿಶೀಲನೆ", "ಸ್ಪಷ್ಟ 2D SVG ಅಥವಾ ಸಂವಾದಾತ್ಮಕ 3D Three.js ವೀಕ್ಷಣೆಯಲ್ಲಿ ದೃಷ್ಟಿರೇಖೆ, ವೀಲ್‌ಚೇರ್ ಮಾರ್ಗ ಮತ್ತು ಮೇಜು ಪಟ್ಟಿ ನೋಡಿ."],
+    ],
+    aboutKicker: "ಕುರಿತು",
+    aboutTitle: "ನಾಲ್ಕು ಸ್ವತಂತ್ರ ತಂತ್ರಗಳು, ಯಾವುದೇ ಗೊಂದಲವಿಲ್ಲ",
+    aboutBody: "ಮದುವೆ ಯೋಜಕರು ಕುಟುಂಬ ಒಟ್ಟಿಗೆ ಇರುವುದು, ಹಿರಿಯರ ಉಷ್ಣತೆ, ವೀಲ್‌ಚೇರ್ ಮಾರ್ಗ ಮತ್ತು ಮಂಟಪ ದೃಷ್ಟಿಯನ್ನು ಗಮನಿಸುತ್ತಾರೆ. ಕಚೇರಿ ತಂಡಗಳು ಅಧ್ಯಕ್ಷರಿಂದ ಸಿಬ್ಬಂದಿವರೆಗಿನ ಶ್ರೇಣಿ ಮತ್ತು ಗ್ರಾಹಕ ಗೌರವಕ್ಕೆ ಆದ್ಯತೆ ನೀಡುತ್ತವೆ. ಕಾನ್ಸರ್ಟ್‌ಗಳು ಪಾವತಿ ದೃಢೀಕರಣ ಆಧಾರಿತ ಮುಂದಿನ, ಮಧ್ಯ ಮತ್ತು ಹಿಂದಿನ ವಿಭಾಗಗಳನ್ನು ಅನುಸರಿಸುತ್ತವೆ. ಬ್ಯಾಂಕ್ವೆಟ್‌ಗಳು ಡೈನಿಂಗ್ ಗುಂಪುಗಳನ್ನು ಸಮರ್ಥವಾಗಿ ಜೋಡಿಸುತ್ತವೆ.",
+    helpKicker: "ತ್ವರಿತ ಸಹಾಯ",
+    helpTitle: "ಪ್ರಾರಂಭಿಸುವ ವಿಧಾನ",
+    help1: "ಮೇಲಿನ ನಾಲ್ಕು ಈವೆಂಟ್ ಥೀಮ್‌ಗಳಲ್ಲಿ ಒಂದನ್ನು ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ ನಿಮ್ಮ ಲೇಔಟ್ ರಚಿಸಿ ಕ್ಲಿಕ್ ಮಾಡಿ.",
+    help2: "ಎಡ ಸೈಡ್‌ಬಾರ್ ಮೂಲಕ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್, ಫ್ಲೋರ್ ಪ್ಲಾನ್, ನೋಂದಣಿ, ಅತಿಥಿ ಪಟ್ಟಿ, ಆಸನ ಹಂಚಿಕೆ, ತಡ RSVP, ಲೇಔಟ್ ಬಿಲ್ಡರ್ ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳಿಗೆ ಬದಲಿಸಿ.",
+    help3: "ಉತ್ತಮ ಜೋಡಣೆಗಾಗಿ ಆಸನ ಹಂಚಿಕೆ ರನ್ ಮಾಡಿ, ತಡ RSVP ಬದಲಾವಣೆಗಳನ್ನು ಅನುಮೋದಿಸುವ ಮೊದಲು ಪೂರ್ವವೀಕ್ಷಿಸಿ.",
+    footerLeft: "ಈವೆಂಟ್ ಸೀಟಿಂಗ್ ನಿರ್ವಹಣಾ ವ್ಯವಸ್ಥೆ",
+    footerRight: "ಮದುವೆ · ಕಚೇರಿ · ಕಾನ್ಸರ್ಟ್ · ಬ್ಯಾಂಕ್ವೆಟ್",
   },
   te: {
-    brandTitle: "ఈవెంట్ సీటింగ్ నిర్వహణ వ్యవస్థ",
-    brandSub: "స్మార్ట్ మల్టీ-ఈవెంట్ ఫ్లోర్ ప్లానింగ్ & కేటాయింపు",
+    brandTitle: "ఈవెంట్ సీటింగ్ స్టూడియో",
+    brandSub: "స్మార్ట్ ఈవెంట్ లేఅవుట్",
     navHome: "హోమ్",
     navFeatures: "ఫీచర్లు",
     navAbout: "గురించి",
@@ -147,8 +180,8 @@ const WP_I18N = {
     banquetCta: "బాంక్వెట్ చూడండి",
   },
   ta: {
-    brandTitle: "நிகழ்வு இருக்கை மேலாண்மை அமைப்பு",
-    brandSub: "ஸ்மார்ட் பல-நிகழ்வு திட்டமிடல் & ஒதுக்கீடு",
+    brandTitle: "இவென்ட் சீட்டிங் ஸ்டுடியோ",
+    brandSub: "ஸ்மார்ட் நிகழ்வு லேஅவுட்",
     navHome: "முகப்பு",
     navFeatures: "அம்சங்கள்",
     navAbout: "பற்றி",
@@ -183,8 +216,8 @@ const WP_I18N = {
     banquetCta: "விருந்தைத் திற",
   },
   mr: {
-    brandTitle: "इव्हेंट सीटिंग व्यवस्थापन प्रणाली",
-    brandSub: "स्मार्ट बहु-इव्हेंट फ्लोअर प्लॅनिंग आणि वाटप",
+    brandTitle: "इव्हेंट सीटिंग स्टुडिओ",
+    brandSub: "स्मार्ट इव्हेंट लेआउट",
     navHome: "मुख्यपृष्ठ",
     navFeatures: "वैशिष्ट्ये",
     navAbout: "बद्दल",
@@ -219,8 +252,8 @@ const WP_I18N = {
     banquetCta: "बँक्वेट पहा",
   },
   bn: {
-    brandTitle: "ইভেন্ট সিটিং ম্যানেজমেন্ট সিস্টেম",
-    brandSub: "স্মার্ট মাল্টি-ইভেন্ট ফ্লোর প্ল্যানিং ও বণ্টন",
+    brandTitle: "ইভেন্ট সিটিং স্টুডিও",
+    brandSub: "স্মার্ট ইভেন্ট লেআউট",
     navHome: "হোম",
     navFeatures: "বৈশিষ্ট্য",
     navAbout: "সম্পর্কে",
@@ -301,15 +334,11 @@ const THEME_CARDS = [
 
 function BrandLogo() {
   return (
-    <svg className="wp-logo-svg" viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
-      <rect x="2" y="2" width="32" height="32" rx="9" fill="#c4412a" />
-      <rect x="9" y="8" width="18" height="6" rx="2.5" fill="#fffdf8" opacity="0.95" />
-      <circle cx="12" cy="22" r="4.2" fill="#fdf1d6" />
-      <circle cx="24" cy="22" r="4.2" fill="#fdf1d6" />
-      <circle cx="12" cy="22" r="1.5" fill="#c4412a" />
-      <circle cx="24" cy="22" r="1.5" fill="#c4412a" />
-      <path d="M16.5 26.5h3" stroke="#fffdf8" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
+    <img
+      src="/logo.png"
+      alt="CooLAce"
+      className="wp-logo-img"
+    />
   );
 }
 
@@ -476,8 +505,24 @@ export default function WelcomePage({ onSelectTheme, onOpenBuilder }) {
       title: wt[`${k}Title`] || card.title,
       description: wt[`${k}Desc`] || card.description,
       cta: wt[`${k}Cta`] || card.cta,
+      tag: wt[`${k}Tag`] || card.tag,
+      highlights: wt[`${k}Highlights`] || card.highlights,
     };
   });
+  const builderPills = wt.builderPills || [
+    "Round, Rect & Square Tables",
+    "Stage & Mandap",
+    "Doors, Walls & Partitions",
+    "Import PNG / JPG / SVG / PDF",
+    "Rotate, Resize & Align",
+    "Export PNG & PDF",
+  ];
+  const featCards = wt.feats || [
+    ["Shared Optimisation Engine", "Greedy warm-start + OR-Tools CP-SAT ensures zero duplicate assignments, hard constraint guarantees, and sub-second results for large halls."],
+    ["Late RSVP Reallocation", "Preview minimal-move seat changes before committing. Late VIPs, Chairmen, and paid ticket holders never get downgraded to the rear."],
+    ["Dynamic Registration", "Multi-step registration popup with theme-specific categories, family/group builders, custom fields, and CSV bulk import synced straight to the solver."],
+    ["2D & 3D Visual Inspection", "Inspect sightlines, wheelchair routes, payment sections, and table directories in crisp 2D SVG or interactive sunlit 3D Three.js views."],
+  ];
 
   const scrollTo = (id) => {
     const el = document.getElementById(id);
@@ -490,7 +535,7 @@ export default function WelcomePage({ onSelectTheme, onOpenBuilder }) {
         <div className="wp-header-inner">
           <button type="button" className="wp-brand" onClick={() => scrollTo("wp-home")}>
             <BrandLogo />
-            <span>
+            <span className="wp-brand-txt">
               <strong>{wt.brandTitle}</strong>
               <small>{wt.brandSub}</small>
             </span>
@@ -547,19 +592,19 @@ export default function WelcomePage({ onSelectTheme, onOpenBuilder }) {
             <div className="wp-metrics-row">
               <div>
                 <strong>4</strong>
-                <span>Independent event engines</span>
+                <span>{wt.metric1 || "Independent event engines"}</span>
               </div>
               <div>
                 <strong>OR-Tools</strong>
-                <span>CP-SAT &amp; greedy warm-start</span>
+                <span>{wt.metric2 || "CP-SAT & greedy warm-start"}</span>
               </div>
               <div>
                 <strong>2D &amp; 3D</strong>
-                <span>Live floor plans + sightlines</span>
+                <span>{wt.metric3 || "Live floor plans + sightlines"}</span>
               </div>
               <div>
-                <strong>7 Languages</strong>
-                <span>English &amp; Indian scripts</span>
+                <strong>{wt.metric4Title || "7 Languages"}</strong>
+                <span>{wt.metric4 || "English & Indian scripts"}</span>
               </div>
             </div>
           </div>
@@ -568,7 +613,7 @@ export default function WelcomePage({ onSelectTheme, onOpenBuilder }) {
             <div className="wp-preview-card">
               <div className="wp-preview-top">
                 <i /><i /><i />
-                <span>Studio Workspace · Live Preview</span>
+                <span>{wt.previewLabel || "Studio Workspace · Live Preview"}</span>
               </div>
               <ThemeIllustration id="wedding" />
               <div className="wp-preview-split">
@@ -629,12 +674,7 @@ export default function WelcomePage({ onSelectTheme, onOpenBuilder }) {
             <h2>{wt.builderTitle}</h2>
             <p>{wt.builderSub}</p>
             <div className="wp-builder-pills">
-              <span>Round, Rect &amp; Square Tables</span>
-              <span>Stage &amp; Mandap</span>
-              <span>Doors, Walls &amp; Partitions</span>
-              <span>Import PNG / JPG / SVG / PDF</span>
-              <span>Rotate, Resize &amp; Align</span>
-              <span>Export PNG &amp; PDF</span>
+              {builderPills.map((pill) => <span key={pill}>{pill}</span>)}
             </div>
             <div className="wp-hero-actions">
               <button type="button" className="btn primary wp-cta-lg" onClick={() => onOpenBuilder(null)}>
@@ -676,55 +716,40 @@ export default function WelcomePage({ onSelectTheme, onOpenBuilder }) {
 
         <section id="wp-features" className="wp-section">
           <div className="wp-section-head">
-            <span className="wp-section-kicker">Platform Capabilities</span>
-            <h2>Built for real organisers &amp; complex constraints</h2>
+            <span className="wp-section-kicker">{wt.featKicker || "Platform Capabilities"}</span>
+            <h2>{wt.featTitle || "Built for real organisers & complex constraints"}</h2>
           </div>
           <div className="wp-feat-grid">
-            <div className="wp-feat-card">
-              <h3>Shared Optimisation Engine</h3>
-              <p>Greedy warm-start + OR-Tools CP-SAT ensures zero duplicate assignments, hard constraint guarantees, and sub-second results for large halls.</p>
-            </div>
-            <div className="wp-feat-card">
-              <h3>Late RSVP Reallocation</h3>
-              <p>Preview minimal-move seat changes before committing. Late VIPs, Chairmen, and paid ticket holders never get downgraded to the rear.</p>
-            </div>
-            <div className="wp-feat-card">
-              <h3>Dynamic Registration</h3>
-              <p>Multi-step registration popup with theme-specific categories, family/group builders, custom fields, and CSV bulk import synced straight to the solver.</p>
-            </div>
-            <div className="wp-feat-card">
-              <h3>2D &amp; 3D Visual Inspection</h3>
-              <p>Inspect sightlines, wheelchair routes, payment sections, and table directories in crisp 2D SVG or interactive sunlit 3D Three.js views.</p>
-            </div>
+            {featCards.map(([title, body]) => (
+              <div className="wp-feat-card" key={title}>
+                <h3>{title}</h3>
+                <p>{body}</p>
+              </div>
+            ))}
           </div>
         </section>
 
         <section id="wp-about" className="wp-section wp-two-col">
           <div>
-            <span className="wp-section-kicker">About</span>
-            <h2>Four independent strategies, zero cross-contamination</h2>
-            <p>
-              Wedding planners care about families staying together, elderly warmth, wheelchair routes, and
-              mandap visibility. Corporate teams prioritise Chairman-to-Staff hierarchy and client prestige.
-              Concerts enforce verified ticket payments across Front, Middle, and Rear sections with zero
-              heating or age rules. Banquets pack dining groups cleanly into tables.
-            </p>
+            <span className="wp-section-kicker">{wt.aboutKicker || "About"}</span>
+            <h2>{wt.aboutTitle || "Four independent strategies, zero cross-contamination"}</h2>
+            <p>{wt.aboutBody || "Wedding planners care about families staying together, elderly warmth, wheelchair routes, and mandap visibility. Corporate teams prioritise Chairman-to-Staff hierarchy and client prestige. Concerts enforce verified ticket payments across Front, Middle, and Rear sections with zero heating or age rules. Banquets pack dining groups cleanly into tables."}</p>
           </div>
           <div id="wp-help" className="wp-help-card">
-            <span className="wp-section-kicker">Quick Help</span>
-            <h3>How to get started</h3>
+            <span className="wp-section-kicker">{wt.helpKicker || "Quick Help"}</span>
+            <h3>{wt.helpTitle || "How to get started"}</h3>
             <ol>
-              <li>Pick one of the four <strong>Event Themes</strong> above or click <strong>Build Your Own Layout</strong>.</li>
-              <li>Use the collapsible left sidebar to switch between <strong>Dashboard</strong>, <strong>Floor Plan</strong>, <strong>Registration</strong>, <strong>Guest List</strong>, <strong>Seating Allocation</strong>, <strong>Late RSVP</strong>, <strong>Layout Builder</strong>, and <strong>Event Settings</strong>.</li>
-              <li>Run <strong>Seating Allocation</strong> to optimise, then preview any late RSVP change before approving it.</li>
+              <li>{wt.help1 || "Pick one of the four Event Themes above or click Build Your Own Layout."}</li>
+              <li>{wt.help2 || "Use the collapsible left sidebar to switch between Dashboard, Floor Plan, Registration, Guest List, Seating Allocation, Late RSVP, Layout Builder, and Event Settings."}</li>
+              <li>{wt.help3 || "Run Seating Allocation to optimise, then preview any late RSVP change before approving it."}</li>
             </ol>
           </div>
         </section>
       </main>
 
       <footer className="wp-footer">
-        <span>Event Seating Management System</span>
-        <span>Wedding · Office · Concert · Banquet</span>
+        <span>{wt.footerLeft || "Event Seating Studio"}</span>
+        <span>{wt.footerRight || "Wedding · Office · Concert · Banquet"}</span>
       </footer>
     </div>
   );

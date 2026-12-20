@@ -4484,18 +4484,42 @@ svg.floor.is-editing {
   color: inherit;
 }
 
+.wp-brand-txt {
+  border-left: 1px solid var(--rule);
+  padding-left: 12px;
+}
+
 .wp-brand strong {
   display: block;
   font-family: var(--serif);
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 700;
   line-height: 1.15;
+  letter-spacing: -0.01em;
 }
 
 .wp-brand small {
   display: block;
   font-size: 0.72rem;
   color: var(--ink-muted);
+  margin-top: 1px;
+}
+
+.wp-logo-img {
+  height: 36px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.ws-sb-logo-img {
+  height: 28px;
+  width: auto;
+  max-width: 145px;
+  display: block;
+  object-fit: contain;
+  margin-bottom: 2px;
 }
 
 .wp-nav {
@@ -5129,6 +5153,19 @@ svg.floor.is-editing {
   max-width: 190px;
 }
 
+.ws-main .workspace {
+  grid-template-columns: minmax(0, 1fr) 336px;
+  gap: 14px;
+  padding: 14px 16px 28px;
+  align-items: start;
+}
+
+@media (max-width: 1120px) {
+  .ws-main .workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
 .ws-page-wrap {
   max-width: 1320px;
   width: 100%;
@@ -5430,6 +5467,178 @@ svg.floor.is-editing {
   background: var(--crimson) !important;
   border-color: var(--crimson) !important;
   color: #fff !important;
+}
+
+/* Concert Click-to-Book & Best View Algorithm UI */
+.concert-best-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: #fffaf0;
+  border: 1px solid #f0d7a0;
+}
+
+.concert-best-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid #d97706;
+  background: #fef3c7;
+  color: #78350f;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.concert-best-pick:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.2);
+}
+
+.concert-best-pick em {
+  font-style: normal;
+  font-weight: 600;
+  color: #92400e;
+}
+
+.concert-best-sec-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.cseat.open.clickable {
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.12s ease;
+}
+
+.cseat.open.clickable:hover {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px #6d2d6e;
+  z-index: 2;
+}
+
+.cseat.best-overall {
+  box-shadow: 0 0 0 2px #d97706, 0 0 10px rgba(217, 119, 6, 0.45);
+  font-weight: 800;
+  color: #92400e !important;
+}
+
+.cseat.best-sec {
+  box-shadow: 0 0 0 1.5px #d97706;
+}
+
+.cseat.open.selected {
+  box-shadow: 0 0 0 2.5px #1e4d78 !important;
+  transform: scale(1.15);
+  z-index: 3;
+}
+
+.concert-picked-seat {
+  background: #fffbeb;
+  border: 1.5px solid #e5b84b;
+  border-radius: 10px;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cps-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.cps-top strong {
+  font-size: 0.94rem;
+  color: var(--ink);
+}
+
+.cps-top .chip-btn {
+  margin-left: auto;
+}
+
+.cps-tier {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.cps-tier.t-best-view {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.cps-tier.t-good {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.cps-tier.t-standard {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.cps-meta {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+}
+
+.cps-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0;
+}
+
+.cps-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #d97706;
+  font-size: 0.73rem;
+  color: var(--ink);
+}
+
+.cps-chip em {
+  font-style: normal;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.cps-chip button {
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.cps-chip button:hover {
+  color: var(--crimson);
 }
 
 .lb-sm {
