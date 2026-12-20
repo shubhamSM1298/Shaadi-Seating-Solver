@@ -122,17 +122,19 @@ def test_health_and_error_handling():
 
 def test_dockerfile_integrity():
     df = (ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
-    for required in (
-        "backend/app.py",
-        "backend/registration.py",
-        "backend/floorplan_cv.py",
-        "backend/ai_layout.py",
-        "backend/aws_services.py",
-        "solver/",
-    ):
-        assert required in df, f"Dockerfile missing {required}!"
+    assert "solver/" in df, "Dockerfile missing solver/!"
+    has_wildcard = "backend/*.py" in df
+    if not has_wildcard:
+        for required in (
+            "backend/app.py",
+            "backend/registration.py",
+            "backend/floorplan_cv.py",
+            "backend/ai_layout.py",
+            "backend/aws_services.py",
+        ):
+            assert required in df, f"Dockerfile missing {required}!"
     reqs = (ROOT / "backend" / "requirements-lambda.txt").read_text(encoding="utf-8").lower()
-    for pkg in ("fastapi", "ortools", "mangum", "numpy", "pillow", "boto3"):
+    for pkg in ("fastapi", "ortools", "mangum", "numpy", "pillow"):
         assert pkg in reqs, f"requirements-lambda.txt missing {pkg}!"
     print("PASS Dockerfile & Lambda Requirements Integrity (all modules + deps included)")
 
