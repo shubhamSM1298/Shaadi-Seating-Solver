@@ -279,9 +279,6 @@ export function AllocationPage({ wedding, concert, theme, busy, onRun, onMockCon
           <button type="button" className="btn primary" disabled={busy} onClick={onRun}>
             {isConcert ? "Allocate Seat" : "Run Optimisation"}
           </button>
-          {!isConcert && (
-            <button type="button" className="btn ghost" disabled={busy || !canUndo} onClick={onUndo}>Undo</button>
-          )}
           <button type="button" className="btn ghost" onClick={onViewPlan}>
             {isConcert ? "Open Seat Allocation" : "Open Floor Plan"}
           </button>

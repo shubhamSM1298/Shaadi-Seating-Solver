@@ -153,6 +153,7 @@ export default function WorkspaceSidebar({
     return th.label;
   };
   const groupLbl = (lbl) => {
+    if (themeId === "concert" && lbl === "Layout and Settings") return s ? "ಲೇಔಟ್" : "Layout";
     if (!s) return lbl;
     if (lbl === "Main Navigation") return s.mainNav;
     if (lbl === "Guest Management") return s.guestMgmt;
@@ -218,7 +219,7 @@ export default function WorkspaceSidebar({
           <div key={group.label} className="ws-sb-group">
             {!collapsed && <div className="ws-sb-group-lbl">{groupLbl(group.label)}</div>}
             {group.items
-              .filter((item) => !(themeId === "concert" && item.id === "late_rsvp"))
+              .filter((item) => !(themeId === "concert" && (item.id === "late_rsvp" || item.id === "settings")))
               .map((item) => {
                 const active = activePage === item.id || (themeId === "concert" && item.id === "allocation" && activePage === "late_rsvp");
                 const label = themeId === "concert" && item.id === "floor_plan"

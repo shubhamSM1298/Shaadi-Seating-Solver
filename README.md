@@ -1,20 +1,20 @@
 # Event Seating Studio
 
-**Constraint-aware, multi-event seating optimisation & registration platform built for AWS Winter Hacks 2026.**
+**Constraint-aware, multi-event seating optimisation, AI floor plan design & guest registration platform built for AWS Winter Hacks 2026.**
 
-Event Seating Studio turns chaotic spreadsheets, last-minute RSVPs, wheelchair clearances, family conflicts, corporate hierarchy, and concert ticket tiers into **provably valid, visual 2D + 3D seating plans** in under a second — with four strictly independent optimisation strategies powered by **Google OR-Tools CP-SAT**, **FastAPI**, **React + Three.js**, and **AWS Serverless**.
+Event Seating Studio turns chaotic spreadsheets, last-minute RSVPs, wheelchair clearances, family conflicts, corporate hierarchy, and concert ticket tiers into **provably valid, interactive 2D + 3D seating plans** in under a second — with four strictly independent optimisation strategies powered by **Google OR-Tools CP-SAT**, **FastAPI**, **React 18 + Three.js**, and **AWS Serverless**.
 
 ---
 
 ## Why It Matters (Idea & Impact)
 
-Event organisers routinely lose hours manually resolving impossible seating constraints:
-- **Weddings:** Keeping families together, separating conflicting guests, guaranteeing wheelchair clearance & accessible routes, protecting elderly guests from cold drafts, and orienting every table toward a front-centre **Mandap**.
-- **Office / Corporate Summits:** Ensuring the **Chairman**, **MD**, **Directors**, **GM**, **VIP Guests**, and **Important Clients** always receive Front / Second Row prestige — even when confirming late!
-- **Concerts:** Enforcing strict payment-verified **3-section seating** (`VIP Platinum` / `VIP Gold` / `High` → Front, `Premium` / `Medium` → Middle, `Low` → Rear) with zero unpaid confirmed seats, instant refund release, and **zero heating/elderly leakage**.
+Event organisers routinely lose hours manually resolving conflicting seating constraints:
+- **Weddings:** Keeping families together, prioritising **clear Mandap visibility (Priority 2)**, separating conflicting guests, guaranteeing wheelchair clearance & accessible routes, and protecting elderly guests from cold drafts.
+- **Office / Corporate Summits:** Ensuring the **Chairman**, **MD**, **Directors**, **GM**, **VIP Guests**, and **Important Clients** always receive Front / Second Row prestige — even when confirming late.
+- **Concerts:** Enforcing strict payment-verified **3-section seating** (`VIP Platinum` / `VIP Gold` / `High` → Front, `Premium` / `Medium` → Middle, `Low` → Rear) with clickable multi-seat booking (up to 4 seats), best-view recommendations, zero unpaid confirmed seats, and instant refund release.
 - **Banquets:** Compactly packing dining groups (`95.3%` table packing efficiency) to eliminate scattered empty seats while preserving accessibility and VIP front tables.
 
-Built with **7-language accessibility** (English, हिन्दी, ಕನ್ನಡ, తెలుగు, தமிழ், मराठी, বাংলা) so regional Indian event teams can collaborate effortlessly.
+Built with **7-language accessibility** (English, हिन्दी, ಕನ್ನಡ, తెలుగు, தமிழ், मराठी, বাংলা) so regional event teams can collaborate effortlessly.
 
 ---
 
@@ -35,7 +35,7 @@ flowchart LR
 | :--- | :--- |
 | **AWS Amplify Hosting** | Builds and hosts the Vite/React/Three.js frontend (`amplify.yml`, `frontend/dist`) over global HTTPS CDN. |
 | **AWS Lambda (Container Image)** | Runs the FastAPI + OR-Tools CP-SAT optimisation engine (`backend/Dockerfile`, 3008 MB, 60s timeout, `Mangum` ASGI adapter). |
-| **Amazon ECR** | Stores the versioned backend container image including `app.py`, `registration.py`, and `solver/engine/`. |
+| **Amazon ECR** | Stores the versioned backend container image including `app.py`, `registration.py`, `ai_layout.py`, `floorplan_cv.py`, and `solver/engine/`. |
 | **Amazon DynamoDB** | Persistent serverless NoSQL storage using a **7-key partitioned schema** (avoids the 400 KB single-item limit) with Point-in-Time Recovery (`template.yaml`). |
 | **Amazon CloudWatch Logs** | Captures structured JSON application logs (`LOG_LEVEL=INFO`) and unhandled error traces for observability. |
 | **AWS SAM (`template.yaml`)** | Infrastructure-as-Code template defining DynamoDB, least-privilege IAM policy, Lambda container, Function URL, and log retention. |
@@ -46,7 +46,7 @@ flowchart LR
 
 | Partition Key (`pk`) | Contents |
 | :--- | :--- |
-| `session#state` | Active hall config, plan version history, late RSVP units, Office categories, pending Office proposal, Office change history |
+| `session#state` | Active theme, per-theme isolated state snapshots (`theme_states`, `theme_cleared`), hall config, plan history, registration-synced units, Office categories & reallocation history |
 | `concert#tickets` | Independent Concert ticket ledger, pending proposal, Concert change history |
 | `reg#wedding` | Wedding Event Registration Studio config & guest records |
 | `reg#office` | Office Event Registration Studio config & corporate attendee records |
@@ -63,8 +63,8 @@ flowchart LR
 | Strategy | Algorithm | Hard Constraints | Optimisation Objective |
 | :--- | :--- | :--- | :--- |
 | **`concert`** | Payment-tier contiguous greedy (`< 1 ms`) | Paid-only (`amount_paid >= price`), zero duplicates, zero downgrades | Front rows + centre viewing quality, same-booking adjacency, incremental zero-move Late RSVP |
-| **`office`** | Greedy Warm-Start + OR-Tools CP-SAT (`relative_gap_limit = 0.015`) | Capacity, uniqueness, conflict separation, zero elderly bias | 14 corporate categories across 4 sections (`Front Row` → `Rear Section`), Chairman prestige `100.0` |
-| **`wedding`** | Greedy Warm-Start + OR-Tools CP-SAT | Families intact, capacity + wheelchair clearance, conflicts apart, accessible tables, elderly warmth floor | Winter comfort, front-centre mandap visibility, VIP sightlines, draft shielding, Bride/Groom wing clustering |
+| **`office`** | Greedy Warm-Start + OR-Tools CP-SAT (`relative_gap_limit = 0.015`) | Capacity, uniqueness, conflict separation | 14 corporate categories across 4 sections (`Front Row` → `Rear Section`), Chairman prestige `100.0` |
+| **`wedding`** | Greedy Warm-Start + OR-Tools CP-SAT | Families intact, capacity + wheelchair clearance, conflicts apart, accessible tables, elderly warmth floor | **Priority 2 front-centre Mandap visibility**, winter comfort, VIP sightlines, draft shielding, Bride/Groom wing clustering |
 | **`banquet`** | Greedy Warm-Start + OR-Tools CP-SAT (bin-packing) | Capacity + wheelchair clearance, groups intact, conflicts apart, accessible tables | Compact table packing (minimise opened tables), VIP front tables, walking comfort |
 
 Above **12,000 unit-table pairs**, the shared engine automatically switches to **`priority_greedy_local_search`** (relocate + pairwise swap hill-climbing) to handle 1,000+ guest events in sub-second time.
@@ -75,7 +75,7 @@ Above **12,000 unit-table pairs**, the shared engine automatically switches to *
 
 | Strategy | Before | After | Speedup | Status / Result |
 | :--- | :---: | :---: | :---: | :--- |
-| **Wedding** | `3.03s` | **`0.48s`** | **6.3× faster** | `OPTIMAL`, score `77.4`, `0` violations |
+| **Wedding** | `3.03s` | **`0.48s`** | **6.3× faster** | `OPTIMAL`, score `80.23`, `0` violations |
 | **Office** | `6.12s` | **`1.07s`** | **5.7× faster** | `OPTIMAL`, score `86.67`, Chairman prestige `100.0`, `0` violations |
 | **Banquet** | *(shared w/ Wedding, `3.03s`)* | **`1.60s`** | **1.9× faster** | `OPTIMAL`, score `82.28`, `34/50` tables opened (**`95.3%` packing**), `0` violations |
 | **Concert** (row-wise seat map) | *(round-table `3.27s`)* | **`0.0004s`** | **Instant (< 1 ms)** | `OPTIMAL`, score `86.3`, `0` moved on late RSVP, `0` violations |
@@ -85,19 +85,22 @@ Above **12,000 unit-table pairs**, the shared engine automatically switches to *
 
 ## Key Features Implemented
 
-- **Welcome Page & Event Theme Selector** (`WelcomePage.jsx`): Landing page with `Event Seating Management System` header (`Home`, `Features`, `About`, `Help`, and 7-language switcher synced with the workspace), hero headline (*"Design Your Event. Organise Your Guests. Perfect Every Seat."*), **Explore Event Themes** / **Build Your Own Layout** CTAs, and 4 interactive theme cards (**Wedding**, **Office**, **Concert**, **Banquet**) with bespoke offline SVG floor plan previews.
-- **Collapsible Event Workspace Sidebar** (`WorkspaceSidebar.jsx`, `WorkspacePages.jsx`): Persistent, collapsible left navigation keeping the active theme visible across all pages — **Main Navigation** (`Dashboard`, `Floor Plan`), **Guest Management** (`Registration`, `Guest List`, `Seating Allocation`, `Late RSVP / Reallocation`), and **Layout and Settings** (`Layout Builder`, `Event Settings`).
-- **Dedicated 2D + 3D Layout Builder Studio** (`LayoutBuilder.jsx`, `LayoutBuilder3D.jsx`):
-  - **21 Design Elements** grouped into *Seating* (Round/Rect/Square tables, Chair, VIP seating, Sofa), *Stage & Zones* (Stage, Mandap, Dining area, Reception desk, Dance floor), *Doors & Structure* (Entrance, Exit, Door, Emergency exit, Pillar, Wall, Partition), and *Annotations* (Custom shape, Text label, Measurement line).
-  - **Window-Captured Drag & Drop + Keyboard Copy-Paste**: Smooth pointer dragging of canvas objects and left-palette elements (with floating ghost preview, never drops on fast mouse movement), multi-select (`Shift+click`), keyboard copy-paste (`Ctrl+C`/`Ctrl+V` or `Cmd+C`/`Cmd+V` with cascading offsets and unique IDs), resize handle, rotation, align/distribute, snap-to-grid, undo/redo (`Ctrl+Z`/`Ctrl+Y`), and live overlap detection.
-  - **Bottom-Center Floating Dock**: Toggle seamlessly between **`Drag | Click`** interaction modes (`Drag` moves objects or pans canvas; `Click` selects/inspects or arms click-to-place) and **`2D | 3D`** views.
-  - **Live Three.js 3D Preview**: Real-time 3D rendering of all placed elements with OrbitControls, click-to-select syncing with the Properties Panel, and **`3D Iso`**, **`Stage View`**, and **`Top-Down`** camera presets.
-  - **Fixed Hall Layouts & Safe Copy-on-Write Management**: Built-in protected **`Mandap Hall (Fixed · 40 tables)`** and **`Courtyard Hall (Fixed · 50 tables)`** presets (also selectable in **Event Settings** and quick-launchable from the **Welcome Page**). Editing a fixed or saved layout never overwrites the original — **`Save As New`** prompts for a unique name and blocks duplicates. Icon-labeled **`Update`**, **`Delete`**, **`Save Template`**, and **`Save As New`** controls plus the **`Manage Saved`** modal let you **Load**, **Update** (user-saved copies/templates only), or **Delete** with inline confirmation while keeping fixed layouts protected.
-  - **Reference Floor Plan Import & Export**: Upload `PNG`, `JPG/JPEG`, `SVG`, or `PDF` as an adjustable background layer (position, size, opacity, lock toggle), click **`Use in <Theme>`** to sync tables to `/api/layout/geometry`, and export **PNG** or **PDF**.
-- **5-Step Dynamic Event Registration Studio & Import Data** (`RegistrationModal.jsx`): Theme switcher, customisable categories & ticket prices, Family/Group member builder, 8-type custom field builder (`Text`, `Number`, `Dropdown`, `Radio`, `Checkbox`, `Date`, `Phone`, `Email`), reusable templates, live expected-revenue calculation, prominent **`↑ Import Data`** button (file upload / drag-and-drop for `.csv`, `.tsv`, `.txt`, `.json`, **Load Sample**, **Download Sample CSV**, live row detection), full CRUD, duplicate rejection, and explicit `Send to Seating Engine` handoff.
-- **Two-Step Late RSVP Seat Reallocation (Office & Concert)**: `Preview Reallocation` → `Guest | Previous Seat | Proposed Seat` table → `Confirm Reallocation` / `Cancel Reallocation` → affected-guest notification summary → persistent **Seat Change History**, plus live move arrows on the 2D floor plan.
-- **Interactive 2D + 3D Floor Plans & Exact Error Diagnostics**: Zoom/pan, sightlines, wheelchair routes, 4 corporate section bands, row-wise Concert seat map with clickable seats & payment actions (with `409` duplicate cancel/refund guard and exact seat-in-place release), sunlit Three.js 3D hall preview, and detailed infeasibility diagnostics from `/api/solve`.
-- **Live Analytics Dashboards**: KPI cards, optimisation engine telemetry strip (`Strategy`, `Algorithm`, `Score / 100`, `Time`, `Iterations`, `Violations`), filterable Table / Ticket directories.
+- **Welcome Page & Hash-Based URL Routing** (`WelcomePage.jsx`, `App.jsx`): Landing page with `Event Seating Studio` header (`Home`, `Features`, `About`, `Help`, 7-language switcher), hero CTAs, and 4 interactive theme cards. Hash-based routing (`#/`, `#/builder`, `#/<theme>/<page>`) preserves the active page across browser refreshes and supports native Back/Forward navigation.
+- **Per-Theme Data Isolation & Collapsible Workspace Sidebar** (`WorkspaceSidebar.jsx`, `WorkspacePages.jsx`, `backend/app.py`):
+  - Switching themes prompts a confirmation dialog (`Save & Switch to <Theme>`) and saves each theme's data independently — guests from one theme never leak into or overwrite another.
+  - Each theme's **Dashboard** provides a guarded **`Clear Data`** button that resets only the active theme.
+  - **Concert Workspace** streamlines navigation to `Dashboard`, `Seat Allocation`, `Registration`, `Guest List`, `Mock Allocation`, and `Layout Builder` (no Late RSVP or Event Settings).
+  - **Mock Allocation** (all 4 themes) lets organisers set attendee counts, generate mock data on demand, and run strict allocation (`400 NO_DATA` guard if no guests/tickets are loaded).
+- **AI-Powered 2D + 3D Custom Floor Plan Builder** (`LayoutBuilder.jsx`, `LayoutBuilder3D.jsx`, `backend/ai_layout.py`, `backend/floorplan_cv.py`):
+  - **Natural-Language AI Layout Generator**: Describe any hall configuration — including theater-style chair layouts (e.g., *"0 tables, 250 chairs, 1 stage"*) or banquet/wedding/office table halls — and receive a geometrically validated proposal with collision checks, exit-clearance checks, aisle-spacing recommendations, quality score, and one-click **Confirm Proposal** / **Discard & Restore**.
+  - **CV Floor Plan Image Analyzer**: Upload a hall blueprint (`PNG`, `JPG/JPEG`, `SVG`, `PDF`) to extract tables, circular/rectangular stages, dance floors, doors, stairs, walls, and adjacent rooms automatically, or lock it as an opacity-adjustable background layer.
+  - **23 Design Elements & Reactive Workspace**: Includes tables, chairs, VIP seating, sofas, stage, mandap, dining, reception, dance floor, rooms, doors, emergency exits, stairs, pillars, walls, partitions, and annotations. Features collapsible left/right sidebars, live cursor coordinates (`X / Y` in metres), bottom-center **`Drag | Click`** + **`2D | 3D`** dock, keyboard copy-paste (`Ctrl+C`/`Ctrl+V`), **`Custom Layouts & Templates…`** selector with copy-on-write **`Save As New`**, **`Manage Saved`**, and PNG/PDF export.
+- **4-Step Dynamic Event Registration Studio & Sample Imports** (`RegistrationModal.jsx`, `backend/registration.py`, `sample_imports/`):
+  - Automatically bound to the active theme with streamlined 4-step flow (Event Details → Categories & Counts → Guest/Family Entry & Bulk CSV/JSON Import → Review & Save).
+  - Empty-data validation prevents saving blank registrations, and **Save All** / **Send to Seating Engine** immediately updates the Guest List and closes the modal.
+  - Ready-to-test `.csv` and `.xlsx` sample import files for all 4 themes live in [`sample_imports/`](sample_imports/).
+- **Interactive Concert Seat Allocation & Multi-Seat Booking** (`ConcertStudio.jsx`): Click up to 4 open seats directly on the 3-section hall map, highlight best-view seats, book with payment status validation, and handle cancellations/refunds with duplicate-action protection (`409`).
+- **Two-Step Late RSVP Seat Reallocation (Office & Wedding/Banquet)** (`ReallocationPreview.jsx`): `Preview Reallocation` → `Guest | Previous Seat | Proposed Seat` table → `Confirm Reallocation` / `Cancel Reallocation` → persistent **Seat Change History** and live move arrows on the 2D floor plan.
 - **Sample Datasets**: Four independent validated Indian event CSV datasets + consolidated `seating_assignments.csv` in [`datasets/`](datasets/README.md).
 
 ---
@@ -152,36 +155,39 @@ Set `VITE_API_URL` in **AWS Amplify Hosting** to the output `ApiFunctionUrl` (no
 
 ```text
 ├── backend/
-│   ├── app.py                  # FastAPI API, partitioned DynamoDB store, CloudWatch logs
+│   ├── app.py                  # FastAPI API, per-theme isolation, DynamoDB store, CloudWatch logs
+│   ├── ai_layout.py            # Natural-language AI layout generator & geometric validator
+│   ├── floorplan_cv.py         # Computer-vision floor plan image analyzer (tables, stage, doors, stairs, rooms)
 │   ├── registration.py         # 4-theme registration configs, CRUD, CSV import, validation
-│   ├── Dockerfile              # AWS Lambda container image (includes app, registration, solver)
+│   ├── Dockerfile              # AWS Lambda container image
 │   └── requirements*.txt       # Local & Lambda Python dependencies
 ├── solver/
 │   ├── engine/                 # Shared optimisation engine + 4 independent strategies
 │   │   ├── base.py             # Geometry cache, validator, scoring, local search
 │   │   ├── concert.py          # Payment-based 3-section contiguous seating strategy
 │   │   ├── office.py           # 14-category corporate hierarchy strategy
-│   │   ├── wedding.py          # Family, mandap, warmth, access & conflict strategy
+│   │   ├── wedding.py          # Family, Priority 2 Mandap view, warmth, access & conflict strategy
 │   │   └── banquet.py          # Compact bin-packing dining-group strategy
 │   ├── generate_data.py        # Configurable Hall M (Mandap) & Hall B (Courtyard) generator
 │   ├── repair_rsvp.py          # Minimal-movement Wedding/Banquet late-RSVP repair
 │   └── seating_solver.py       # Legacy CLI wrapper & data loader
 ├── frontend/src/
-│   ├── App.jsx                 # Welcome/Builder/Workspace router, themes, masthead, toasts
-│   ├── WelcomePage.jsx         # Landing page, hero CTAs, 4 theme cards, Features/About/Help
+│   ├── App.jsx                 # Hash router, theme isolation, modals, workspace shell
+│   ├── WelcomePage.jsx         # Landing page, hero CTAs, 4 theme cards, language switcher
 │   ├── WorkspaceSidebar.jsx    # Collapsible persistent left sidebar navigation
-│   ├── WorkspacePages.jsx      # Guest List, Seating Allocation & Event Settings views
-│   ├── LayoutBuilder.jsx       # 2D drag-and-drop floor plan editor + Drag/Click & 2D/3D dock
+│   ├── WorkspacePages.jsx      # Guest List, Mock Allocation & Event Settings views
+│   ├── LayoutBuilder.jsx       # AI-powered 2D floor plan studio + Custom Layouts & Templates
 │   ├── LayoutBuilder3D.jsx     # Live Three.js 3D preview for custom Layout Builder designs
-│   ├── ConcertStudio.jsx       # Dedicated row-wise Concert Seat Map, booking & revenue UI
-│   ├── RegistrationModal.jsx   # 5-step Registration Studio + Import Data (CSV/TSV/TXT/JSON)
+│   ├── ConcertStudio.jsx       # Row-wise Concert Seat Map, multi-seat booking & revenue UI
+│   ├── RegistrationModal.jsx   # 4-step Registration Studio + Import Data (CSV/TSV/TXT/JSON)
 │   ├── ReallocationPreview.jsx # Shared Late RSVP preview, approve/reject & history UI
-│   ├── Dashboard.jsx           # Theme-aware KPIs, telemetry strip & directories
+│   ├── Dashboard.jsx           # Theme-aware KPIs, Clear Data action & directories
 │   ├── FloorPlan.jsx           # Interactive 2D SVG architectural floor plan
 │   ├── FloorPlan3D.jsx         # Three.js sunlit 3D viewer with raycast table picking
 │   ├── Panels.jsx              # Overview, Table Inspector, Corporate Late RSVP
 │   └── i18n.jsx                # 7 Indian language translations
 ├── datasets/                   # Validated sample CSV datasets for all 4 events
+├── sample_imports/             # Ready-to-import .csv and .xlsx test files for all 4 themes
 ├── tests/
 │   ├── test_seating_engine.py  # All 4 strategies + 1,000-guest scale benchmark
 │   └── test_api_and_aws.py     # Partitioned DynamoDB, legacy fallback, 422/404, security
@@ -192,19 +198,9 @@ Set `VITE_API_URL` in **AWS Amplify Hosting** to the output `ApiFunctionUrl` (no
 
 ---
 
-## Automated Test Results
-
-Both suites executed and passed locally:
-- **`python tests/test_seating_engine.py`:** `PASS` across Concert (`0.0004s`, `0` late moves), Office (`OPTIMAL`, Chairman prestige `100.0`, `0` violations), Wedding (`OPTIMAL`, `0` violations), Banquet (`OPTIMAL`, `95.3%` packing), 1,000-guest scale test (`0.27s`, `0` violations), Shared validators, and API integration.
-- **`python tests/test_api_and_aws.py`:** `PASS` across 7-key partitioned `DynamoStore` round-trip, legacy `wedding#current` fallback, `/api/health`, `422`/`404` edge cases, `Dockerfile` completeness (`app.py` + `registration.py` + `solver/`), and zero hardcoded AWS secrets scan.
-- **`npm --prefix frontend run build`:** `PASS` (`47 modules transformed`, `0` errors).
-- **Browser Visual Verification (`http://localhost:5173/`):** `PASS` across Welcome Page, Layout Builder (Drag mode, Click-to-place mode, bottom-center `Drag | Click` + `2D | 3D` dock, live 3D view, Fixed Mandap & Courtyard presets, protected `Save As New`, `Manage Saved` Delete confirmation, `Ctrl+C` copy, and Update/Delete/Save icons), Office workspace collapsible sidebar, and Registration **`↑ Import Data`** flow (`0` JS console errors; automated `Ctrl+V` skipped due to browser sandbox policy).
-
----
-
 ## Honest Limitations
 
-- **Live AWS state requires rebuilding the ECR image:** The local repository includes the fixed `backend/Dockerfile` (`COPY backend/registration.py`) and partitioned DynamoDB store, so pushing to GitHub and rebuilding the Lambda container image in CloudShell is required to update the already-deployed endpoint.
+- **Live AWS state requires rebuilding the ECR image:** Pushing local changes and rebuilding the Lambda container image is required to update any already-deployed AWS endpoint (note: add `numpy` and `pillow` to `backend/requirements-lambda.txt` if enabling `/api/layouts/analyze-image` on Lambda).
 - **No user authentication yet:** Suitable for hackathon demos and single-organiser workspaces; production multi-tenant deployment should add Amazon Cognito authentication and per-tenant partition prefixes (`tenant#<id>#...`).
 - **Concert 3D mode:** Shows the hall's round-table layout shell, while the interactive row-wise seat map is rendered in **2D**.
 

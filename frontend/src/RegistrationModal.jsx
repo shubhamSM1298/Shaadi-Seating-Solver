@@ -5,8 +5,7 @@ const STEPS = [
   { id: 1, label: "Event Details" },
   { id: 2, label: "Categories" },
   { id: 3, label: "Quantities" },
-  { id: 4, label: "Custom Fields" },
-  { id: 5, label: "Review & Register" },
+  { id: 4, label: "Review & Register" },
 ];
 
 const THEME_OPTIONS = [
@@ -97,7 +96,7 @@ export default function RegistrationModal({ open, onClose, activeThemeId, onSync
     if (!open) return;
     const t = toRegTheme(activeThemeId);
     setRegTheme(t);
-    setStep(initialImport ? 5 : 1);
+    setStep(initialImport ? 4 : 1);
     setShowCsv(Boolean(initialImport));
     setImportFileName("");
     loadTheme(t);
@@ -270,9 +269,10 @@ export default function RegistrationModal({ open, onClose, activeThemeId, onSync
     setMsg(null);
     try {
       await api.saveRegistrationConfig(regTheme, cfg);
+      const catId = gCat || cfg.categories[0]?.id;
       const body = {
         name: gName.trim(),
-        category_id: gCat || cfg.categories[0]?.id,
+        category_id: catId,
         group_name: gGroup.trim(),
         members: Math.max(1, parseInt(gMembers, 10) || 1),
         rsvp_status: gRsvp,
@@ -349,7 +349,7 @@ export default function RegistrationModal({ open, onClose, activeThemeId, onSync
         setCsvText(content.trim());
         setImportFileName(file.name);
         setShowCsv(true);
-        setStep(5);
+        setStep(4);
         setErr(null);
         setMsg(`Loaded "${file.name}" — review the row count and click Import Rows.`);
       } catch (e) {
@@ -441,8 +441,8 @@ export default function RegistrationModal({ open, onClose, activeThemeId, onSync
       <div className="modal-card reg-modal" role="dialog" aria-modal="true" aria-label="Dynamic Event Registration" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <div>
-            <h2>Event Registration Studio</h2>
-            <p className="hint-sm" style={{ margin: 0 }}>Configure categories, custom fields, group counts, and register or import guests before optimisation.</p>
+            <h2>Event Registration Studio · {THEME_OPTIONS.find((th) => th.id === regTheme)?.label || regTheme}</h2>
+            <p className="hint-sm" style={{ margin: 0 }}>Configure categories, group counts, and register or import guests before optimisation.</p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button
@@ -450,7 +450,7 @@ export default function RegistrationModal({ open, onClose, activeThemeId, onSync
               className="btn ghost"
               style={{ padding: "6px 12px", fontSize: "0.8rem", fontWeight: 700 }}
               onClick={() => {
-                setStep(5);
+                setStep(4);
                 setShowCsv(true);
               }}
             >
@@ -499,19 +499,6 @@ export default function RegistrationModal({ open, onClose, activeThemeId, onSync
           ) : step === 1 ? (
             <div className="reg-panel modal-form">
               <div className="modal-row">
-                <label>
-                  <span>Event Theme (switches categories &amp; fields dynamically)</span>
-                  <select
-                    value={regTheme}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setRegTheme(next);
-                      loadTheme(next);
-                    }}
-                  >
-                    {THEME_OPTIONS.map((th) => <option key={th.id} value={th.id}>{th.label}</option>)}
-                  </select>
-                </label>
                 <label>
                   <span>Event Name</span>
                   <input type="text" value={cfg.event_name} onChange={(e) => updateCfg({ event_name: e.target.value })} />
@@ -704,70 +691,6 @@ export default function RegistrationModal({ open, onClose, activeThemeId, onSync
                 </div>
               )}
             </div>
-          ) : step === 4 ? (
-            <div className="reg-panel">
-              <div className="reg-inline-add">
-                <input type="text" placeholder="New custom field label…" value={newFieldLabel} onChange={(e) => setNewFieldLabel(e.target.value)} />
-                <select value={newFieldType} onChange={(e) => setNewFieldType(e.target.value)}>
-                  {FIELD_TYPES.map((ft) => <option key={ft.id} value={ft.id}>{ft.label}</option>)}
-                </select>
-                <button type="button" className="btn primary" onClick={addCustomField}>+ Add Field</button>
-              </div>
-
-              <div className="reg-list">
-                {cfg.custom_fields.map((fld, idx) => (
-                  <div key={fld.id} className="reg-field-card">
-                    <div className="reg-list-row">
-                      <input
-                        type="text"
-                        value={fld.label}
-                        onChange={(e) => {
-                          const next = [...cfg.custom_fields];
-                          next[idx] = { ...fld, label: e.target.value };
-                          updateCfg({ custom_fields: next });
-                        }}
-                      />
-                      <select
-                        value={fld.type}
-                        onChange={(e) => {
-                          const next = [...cfg.custom_fields];
-                          next[idx] = { ...fld, type: e.target.value };
-                          updateCfg({ custom_fields: next });
-                        }}
-                      >
-                        {FIELD_TYPES.map((ft) => <option key={ft.id} value={ft.id}>{ft.label}</option>)}
-                      </select>
-                      <label className="check-row" style={{ whiteSpace: "nowrap" }}>
-                        <input
-                          type="checkbox"
-                          checked={fld.required}
-                          onChange={(e) => {
-                            const next = [...cfg.custom_fields];
-                            next[idx] = { ...fld, required: e.target.checked };
-                            updateCfg({ custom_fields: next });
-                          }}
-                        />
-                        <span>Required</span>
-                      </label>
-                      <button type="button" className="chip-btn" onClick={() => updateCfg({ custom_fields: cfg.custom_fields.filter((x) => x.id !== fld.id) })}>Remove</button>
-                    </div>
-                    {["dropdown", "radio"].includes(fld.type) && (
-                      <input
-                        type="text"
-                        className="reg-opts-input"
-                        placeholder="Comma-separated options…"
-                        value={(fld.options || []).join(", ")}
-                        onChange={(e) => {
-                          const next = [...cfg.custom_fields];
-                          next[idx] = { ...fld, options: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) };
-                          updateCfg({ custom_fields: next });
-                        }}
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
           ) : (
             <div className="reg-panel">
               <div className="reg-step5-grid">
@@ -844,21 +767,19 @@ export default function RegistrationModal({ open, onClose, activeThemeId, onSync
                       <span>{regTheme === "office" ? "Employee / Guest Name *" : "Guest / Family Name *"}</span>
                       <input type="text" required value={gName} onChange={(e) => setGName(e.target.value)} placeholder="e.g. Ananya Sharma" />
                     </label>
-                    <label>
-                      <span>Category *</span>
-                      <select value={gCat} onChange={(e) => setGCat(e.target.value)}>
-                        {cfg.categories.map((c) => (
-                          <option key={c.id} value={c.id}>{c.label}{regTheme === "concert" ? ` (${inr(c.price)})` : ""}</option>
-                        ))}
-                      </select>
-                    </label>
+                    {regTheme !== "wedding" && (
+                      <label>
+                        <span>Category *</span>
+                        <select value={gCat} onChange={(e) => setGCat(e.target.value)}>
+                          {cfg.categories.map((c) => (
+                            <option key={c.id} value={c.id}>{c.label}{regTheme === "concert" ? ` (${inr(c.price)})` : ""}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                   </div>
 
                   <div className="modal-row">
-                    <label>
-                      <span>Group / Family Name</span>
-                      <input type="text" value={gGroup} onChange={(e) => setGGroup(e.target.value)} placeholder="Optional" />
-                    </label>
                     <label>
                       <span>Members / Seats</span>
                       <input type="number" min="1" value={gMembers} onChange={(e) => setGMembers(Math.max(1, parseInt(e.target.value, 10) || 1))} />
@@ -866,12 +787,15 @@ export default function RegistrationModal({ open, onClose, activeThemeId, onSync
                   </div>
 
                   <div className="reg-custom-grid">
-                    {cfg.custom_fields.map((fld) => (
-                      <label key={fld.id}>
-                        <span>{fld.label}{fld.required ? " *" : ""}</span>
-                        {renderCustomInput(fld)}
-                      </label>
-                    ))}
+                    {[...cfg.custom_fields]
+                      .filter((fld) => fld.id !== "family_name" && fld.id !== "group_name")
+                      .sort((a, b) => (a.id === "side" ? -1 : b.id === "side" ? 1 : 0))
+                      .map((fld) => (
+                        <label key={fld.id}>
+                          <span>{fld.label}{fld.required ? " *" : ""}</span>
+                          {renderCustomInput(fld)}
+                        </label>
+                      ))}
                   </div>
 
                   <div className="realloc-actions">
@@ -958,7 +882,7 @@ export default function RegistrationModal({ open, onClose, activeThemeId, onSync
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             {step > 1 && <button type="button" className="btn ghost" onClick={() => setStep((s) => s - 1)}>← Back</button>}
-            {step < 5 ? (
+            {step < 4 ? (
               <button type="button" className="btn primary" onClick={() => setStep((s) => s + 1)}>Next →</button>
             ) : (
               <button
@@ -966,6 +890,11 @@ export default function RegistrationModal({ open, onClose, activeThemeId, onSync
                 className="btn primary"
                 disabled={saving}
                 onClick={async () => {
+                  if (guests.length === 0) {
+                    setMsg(null);
+                    setErr("Empty data — nothing to save. Please add or import at least one guest first.");
+                    return;
+                  }
                   const ok = await saveConfig(false);
                   if (ok) onClose?.();
                 }}

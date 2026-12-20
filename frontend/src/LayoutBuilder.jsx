@@ -675,6 +675,13 @@ export default function LayoutBuilder({
   const [autoIncludeDoors, setAutoIncludeDoors] = useState(true);
   const [statusMsg, setStatusMsg] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiValidation, setAiValidation] = useState(null);
+  const [aiProposalBackup, setAiProposalBackup] = useState(null);
+  const [showPalette, setShowPalette] = useState(true);
+  const [showProps, setShowProps] = useState(true);
+  const [cursorCoords, setCursorCoords] = useState(null);
 
   const svgRef = useRef(null);
   const fileRef = useRef(null);
@@ -789,7 +796,11 @@ export default function LayoutBuilder({
     [items]
   );
   const totalSeats = useMemo(
-    () => items.reduce((s, it) => s + (PALETTE_MAP[it.type]?.category === "table" ? Number(it.capacity || 0) : 0), 0),
+    () =>
+      items.reduce((s, it) => {
+        const cat = PALETTE_MAP[it.type]?.category;
+        return s + (cat === "table" || cat === "seat" ? Number(it.capacity || it.chairs || 1) : 0);
+      }, 0),
     [items]
   );
 
@@ -1118,6 +1129,81 @@ export default function LayoutBuilder({
   };
 
   const [analyzingImg, setAnalyzingImg] = useState(false);
+
+  const handleAiGenerate = async (overridePrompt) => {
+    const text = (typeof overridePrompt === "string" ? overridePrompt : aiPrompt).trim();
+    if (!text) {
+      setStatusMsg("Describe your desired layout first (e.g., \"25 round tables, 10 chairs each, front stage, 2 emergency exits\").");
+      return;
+    }
+    setAiBusy(true);
+    setStatusMsg("Generating & geometrically validating AI layout proposal…");
+    try {
+      const res = await api.aiGenerateLayout({ prompt: text });
+      if (!aiProposalBackup) {
+        setAiProposalBackup({ items: items.map((x) => ({ ...x })), hallW, hallH });
+      }
+      setHallW(res.hall_width);
+      setHallH(res.hall_height);
+      setItems(res.items || []);
+      setSelectedIds([]);
+      setAiValidation(res.validation || null);
+      setStatusMsg(res.summary || "AI proposal ready — review and confirm or discard.");
+    } catch (err) {
+      setStatusMsg(`AI generation failed: ${err.message}`);
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const handleConfirmAiProposal = () => {
+    if (aiProposalBackup) {
+      setHistory((h) => [...h.slice(-39), aiProposalBackup.items]);
+      setFuture([]);
+    }
+    setAiProposalBackup(null);
+    setStatusMsg("AI layout proposal confirmed! You can now adjust manually, save, or apply to your event.");
+  };
+
+  const handleDiscardAiProposal = () => {
+    if (aiProposalBackup) {
+      setItems(aiProposalBackup.items);
+      setHallW(aiProposalBackup.hallW);
+      setHallH(aiProposalBackup.hallH);
+    }
+    setAiProposalBackup(null);
+    setAiValidation(null);
+    setStatusMsg("Discarded AI proposal and restored your previous layout.");
+  };
+
+  const handleValidateCurrentLayout = async (itemsOverride = items) => {
+    setAiBusy(true);
+    try {
+      const report = await api.validateLayout({
+        items: itemsOverride,
+        hall_width: hallW,
+        hall_height: hallH,
+      });
+      setAiValidation(report);
+      setStatusMsg(`Layout Quality Check: ${report.score}/100 (${report.grade}) — ${report.overlaps.length} overlap(s), ${report.blocked_exits.length} blocked exit(s).`);
+    } catch (err) {
+      setStatusMsg(`Validation failed: ${err.message}`);
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const handleApplySuggestedMoves = async () => {
+    const moves = aiValidation?.suggested_moves || [];
+    if (moves.length === 0) return;
+    const moveMap = Object.fromEntries(moves.map((m) => [m.id, m]));
+    const nextItems = items.map((it) =>
+      moveMap[it.id] ? { ...it, x: moveMap[it.id].to_x, y: moveMap[it.id].to_y } : it
+    );
+    commit(nextItems);
+    await handleValidateCurrentLayout(nextItems);
+    setStatusMsg(`Applied ${moves.length} suggested table move(s) (Ctrl+Z to undo).`);
+  };
 
   const runImageAnalysis = async (dataUrl, fileName, w = hallW, h = hallH, seats = autoSeats) => {
     setAnalyzingImg(true);
@@ -1579,6 +1665,7 @@ export default function LayoutBuilder({
     return (
       <g
         key={it.id}
+        className={`lb-canvas-obj${isSel ? " is-sel" : ""}`}
         transform={`translate(${cx}, ${cy}) rotate(${it.rotation || 0})`}
         onPointerDown={(e) => startDragItem(e, it)}
         style={{ cursor: panTool ? "grab" : interactionMode === "drag" ? "move" : "pointer" }}
@@ -1653,7 +1740,7 @@ export default function LayoutBuilder({
         )}
 
         {/* Label */}
-        {it.type !== "pillar" && it.type !== "wall" && it.type !== "partition" && (
+        {it.type !== "pillar" && it.type !== "wall" && it.type !== "partition" && !(it.type === "chair" && items.length > 40) && (
           <text
             x={it.type === "room" ? -w / 2 + 8 : 0}
             y={it.type === "measurement" ? -8 : it.type === "room" ? -h / 2 + 12 : 1}
@@ -1731,9 +1818,9 @@ export default function LayoutBuilder({
               handleLoadTemplate(e.target.value);
               e.target.value = "";
             }}
-            aria-label="Load fixed layout or template"
+            aria-label="Load custom layout or template"
           >
-            <option value="">Fixed Layouts &amp; Templates…</option>
+            <option value="">Custom Layouts &amp; Templates…</option>
             <optgroup label="Fixed Hall Layouts">
               {FIXED_LAYOUTS.map((f) => (
                 <option key={f.id} value={f.id}>{f.name}</option>
@@ -1808,8 +1895,85 @@ export default function LayoutBuilder({
         </div>
       </header>
 
+      {/* Full-width AI Natural Language Layout Bar */}
+      <div className="lb-ai-bar" role="region" aria-label="AI layout generator">
+        <input
+          type="text"
+          className="lb-ai-input"
+          value={aiPrompt}
+          onChange={(e) => setAiPrompt(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && aiPrompt.trim() && !aiBusy) {
+              e.preventDefault();
+              handleAiGenerate();
+            }
+          }}
+          placeholder='Describe a layout with AI (e.g. "25 round tables, 10 chairs per table, stage at front, 2 clear emergency exits" or "0 tables, 250 chairs, 1 stage")…'
+        />
+        <button
+          type="button"
+          className="btn primary lb-sm"
+          disabled={aiBusy || !aiPrompt.trim()}
+          onClick={() => handleAiGenerate()}
+        >
+          {aiBusy ? "Generating…" : "AI Generate Layout"}
+        </button>
+        <button
+          type="button"
+          className="btn ghost lb-sm"
+          disabled={aiBusy}
+          onClick={() => handleValidateCurrentLayout()}
+        >
+          Check Layout Quality
+        </button>
+      </div>
+
+      {aiValidation && (
+        <div className="lb-ai-report" role="region" aria-label="Layout quality report">
+          <div className="lb-ai-report-metrics">
+            <strong>Quality: {aiValidation.score}/100 ({aiValidation.grade})</strong>
+            <span className={aiValidation.valid ? "lb-ai-ok" : "lb-ai-bad"}>
+              {aiValidation.valid ? "✓ Valid" : "Needs fixes"}
+            </span>
+            <span>Seats: <strong>{aiValidation.capacity.total_seats}</strong></span>
+            <span>Overlaps: <strong>{aiValidation.overlaps.length}</strong></span>
+            <span>Blocked exits: <strong>{aiValidation.blocked_exits.length}</strong></span>
+            {aiValidation.aisle_spacing?.min_clear_m != null && (
+              <span>
+                Aisles: <strong>{aiValidation.aisle_spacing.min_clear_m} m min</strong> (rec {aiValidation.aisle_spacing.recommended_m} m)
+              </span>
+            )}
+            {aiValidation.sightline_score != null && (
+              <span>Sightlines: <strong>{aiValidation.sightline_score}/100</strong></span>
+            )}
+          </div>
+          <div style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0 }}>
+            {aiValidation.suggested_moves?.length > 0 && (
+              <button
+                type="button"
+                className="btn primary lb-sm"
+                disabled={aiBusy}
+                onClick={handleApplySuggestedMoves}
+              >
+                Apply {aiValidation.suggested_moves.length} Suggested Move(s)
+              </button>
+            )}
+            <button type="button" className="chip-btn" onClick={() => setAiValidation(null)}>Dismiss</button>
+          </div>
+        </div>
+      )}
+
       <div className="lb-subbar">
         <div className="lb-subbar-group">
+          <button
+            type="button"
+            className={`chip-btn${showPalette ? " active" : ""}`}
+            onClick={() => setShowPalette((v) => !v)}
+            title="Toggle left elements panel"
+          >
+            ◧ Elements
+          </button>
+          <span className="lb-subbar-sep" aria-hidden="true" />
           <button type="button" className="chip-btn" disabled={history.length === 0} onClick={undo}>↶ Undo</button>
           <button type="button" className="chip-btn" disabled={future.length === 0} onClick={redo}>↷ Redo</button>
           <button type="button" className="chip-btn" disabled={selectedIds.length === 0} onClick={duplicateSelected}>Duplicate</button>
@@ -1847,9 +2011,39 @@ export default function LayoutBuilder({
           <button type="button" className="chip-btn" onClick={() => setZoom((z) => clamp(round1(z + 0.15), 0.4, 2.6))}>+</button>
           <button type="button" className="chip-btn" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}>Fit</button>
           <button type="button" className="chip-btn" onClick={() => fileRef.current?.click()}>Import Floor Plan</button>
+          <span className="lb-subbar-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className={`chip-btn${showProps ? " active" : ""}`}
+            onClick={() => setShowProps((v) => !v)}
+            title="Toggle right inspector panel"
+          >
+            Inspector ◨
+          </button>
           <input ref={fileRef} type="file" accept=".png,.jpg,.jpeg,.svg,.pdf" hidden onChange={handleImportFile} />
         </div>
       </div>
+
+      {aiProposalBackup && (
+        <div
+          className="lb-status-toast"
+          role="region"
+          aria-label="AI proposal confirmation"
+          style={{ background: "#fef3c7", borderColor: "#d97706", color: "#78350f" }}
+        >
+          <span>
+            <strong>AI Proposal Preview</strong> — Review the arrangement on the canvas, then confirm or restore your previous layout.
+          </span>
+          <div style={{ display: "flex", gap: 6 }}>
+            <button type="button" className="btn primary lb-sm" onClick={handleConfirmAiProposal}>
+              Confirm Proposal
+            </button>
+            <button type="button" className="btn ghost lb-sm" onClick={handleDiscardAiProposal}>
+              Discard &amp; Restore
+            </button>
+          </div>
+        </div>
+      )}
 
       {statusMsg && (
         <div className="lb-status-toast">
@@ -1858,8 +2052,9 @@ export default function LayoutBuilder({
         </div>
       )}
 
-      <div className="lb-workspace">
+      <div className={`lb-workspace${!showPalette ? " lb-no-left" : ""}${!showProps ? " lb-no-right" : ""}`}>
         {/* Left Element Palette */}
+        {showPalette && (
         <aside className="lb-palette" aria-label="Design elements">
           <p className="lb-panel-hint">
             {interactionMode === "drag"
@@ -1897,6 +2092,7 @@ export default function LayoutBuilder({
             </div>
           ))}
         </aside>
+        )}
 
         {/* Interactive Canvas Region (2D SVG or 3D Three.js + Bottom-Center Floating Dock) */}
         <main className="lb-canvas-region">
@@ -1914,6 +2110,15 @@ export default function LayoutBuilder({
               className="lb-canvas-wrap"
               onDragOver={(e) => e.preventDefault()}
               onDrop={handleDropOnCanvas}
+              onPointerMove={(e) => {
+                if (svgRef.current) {
+                  const pt = clientToMetres(e.clientX, e.clientY);
+                  if (pt.x >= 0 && pt.x <= hallW && pt.y >= 0 && pt.y <= hallH) {
+                    setCursorCoords({ x: round1(pt.x), y: round1(pt.y) });
+                  }
+                }
+              }}
+              onPointerLeave={() => setCursorCoords(null)}
               onWheel={(e) => {
                 if (e.ctrlKey || e.metaKey) {
                   e.preventDefault();
@@ -2070,6 +2275,12 @@ export default function LayoutBuilder({
             </div>
           </div>
 
+          {cursorCoords && builderDim === "2d" && (
+            <div className="lb-coords-pill" aria-hidden="true">
+              X: {cursorCoords.x.toFixed(1)} m · Y: {cursorCoords.y.toFixed(1)} m
+            </div>
+          )}
+
           {ghostDrag && (
             <div
               className="lb-ghost-drag"
@@ -2086,6 +2297,7 @@ export default function LayoutBuilder({
         </main>
 
         {/* Right Properties Panel */}
+        {showProps && (
         <aside className="lb-props" aria-label="Object properties">
           <h3>{primaryItem ? `${PALETTE_MAP[primaryItem.type]?.label || "Object"} Properties` : selectedIds.length > 1 ? `${selectedIds.length} objects selected` : "Hall & Canvas"}</h3>
 
@@ -2138,7 +2350,7 @@ export default function LayoutBuilder({
                   )}
                   <button type="button" className="chip-btn leb-del" onClick={() => setBgImg(null)}>Remove Background</button>
                   <p className="lb-panel-hint" style={{ marginTop: 6 }}>
-                    Tables, chairs &amp; circular stage are auto-detected from crisp PNG/JPG floor plans (and vector SVG shapes). Use <strong>Auto-Arrange</strong> below to fine-tune.
+                    Position, scale, adjust opacity, and lock uploaded floor plans as a reference background. Auto-detection is best-effort on crisp images and should be verified manually before confirming.
                   </p>
                 </>
               ) : (
@@ -2267,6 +2479,7 @@ export default function LayoutBuilder({
             </div>
           )}
         </aside>
+        )}
       </div>
 
       {manageOpen && (

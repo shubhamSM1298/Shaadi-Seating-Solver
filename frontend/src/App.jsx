@@ -55,6 +55,37 @@ function describeError(err, t) {
   return { title: t("errorTitle"), body: err.message };
 }
 
+const VALID_WS_PAGES = new Set([
+  "dashboard", "floor_plan", "registration", "guest_list",
+  "allocation", "late_rsvp", "layout_builder", "settings",
+]);
+const URL_TO_THEME = { wedding: "wedding", office: "corporate", corporate: "corporate", concert: "concert", banquet: "festive", festive: "festive" };
+const THEME_TO_URL = { wedding: "wedding", corporate: "office", concert: "concert", festive: "banquet" };
+
+function parseHashRoute() {
+  const raw = (window.location.hash || "").replace(/^#\/?/, "").trim();
+  if (!raw) return { screen: "welcome", themeId: null, wsPage: "dashboard" };
+  const parts = raw.split("/").filter(Boolean);
+  if (parts[0] === "builder") return { screen: "builder", themeId: null, wsPage: "dashboard" };
+  const tid = URL_TO_THEME[parts[0]];
+  if (tid) {
+    let pg = VALID_WS_PAGES.has(parts[1]) ? parts[1] : "dashboard";
+    if (tid === "concert" && (pg === "settings" || pg === "late_rsvp")) pg = "dashboard";
+    return { screen: "workspace", themeId: tid, wsPage: pg };
+  }
+  return { screen: "welcome", themeId: null, wsPage: "dashboard" };
+}
+
+function buildHashRoute(screen, themeId, wsPage) {
+  if (screen === "builder") return "#/builder";
+  if (screen === "workspace") {
+    const tk = THEME_TO_URL[themeId] || "wedding";
+    const pg = VALID_WS_PAGES.has(wsPage) ? wsPage : "dashboard";
+    return `#/${tk}/${pg}`;
+  }
+  return "#/";
+}
+
 export default function App() {
   const { lang, setLang, t } = useI18n();
   const { themeId, theme, setThemeId } = useTheme();
@@ -72,13 +103,12 @@ export default function App() {
   const [regStartImport, setRegStartImport] = useState(false);
   const [showRoutes, setShowRoutes] = useState(true);
   const [showSightlines, setShowSightlines] = useState(false);
-  const [view, setView] = useState("plan"); // "plan" | "dashboard" (legacy sub-state)
-  const [screen, setScreen] = useState("welcome"); // "welcome" | "builder" | "workspace"
-  const [wsPage, setWsPage] = useState("dashboard"); // sidebar route
+  const [initialRoute] = useState(() => parseHashRoute());
+  const [screen, setScreen] = useState(initialRoute.screen);
+  const [wsPage, setWsPage] = useState(initialRoute.wsPage);
   const [sbCollapsed, setSbCollapsed] = useState(false);
-  const [builderPreset, setBuilderPreset] = useState(null); // null | "fixed-mandap" | "fixed-courtyard"
-  const [dim, setDim] = useState("2d"); // "2d" | "3d"
-  // Dedicated independent Concert payment-based ticketing state
+  const [builderPreset, setBuilderPreset] = useState(null);
+  const [dim, setDim] = useState("2d");
   const [concert, setConcert] = useState(null);
   const [selectedTicketId, setSelectedTicketId] = useState(null);
   const [selectedOpenSeats, setSelectedOpenSeats] = useState([]);
@@ -89,7 +119,6 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [pendingThemeSwitch, setPendingThemeSwitch] = useState(null);
   const [confirmClearData, setConfirmClearData] = useState(false);
-  // Interactive drag-and-drop floor plan editor state (Wedding / Office / Banquet)
   const [editMode, setEditMode] = useState(false);
   const [draftTables, setDraftTables] = useState(null);
   const [draftDims, setDraftDims] = useState(null);
@@ -292,6 +321,50 @@ export default function App() {
     setTab("overview");
   };
 
+  // Keep URL hash in sync so refresh stays on the same page and browser Back/Forward work
+  useEffect(() => {
+    const targetHash = buildHashRoute(screen, themeId, wsPage);
+    if (window.location.hash !== targetHash) {
+      window.history.pushState(null, "", targetHash);
+    }
+  }, [screen, themeId, wsPage]);
+
+  useEffect(() => {
+    if (initialRoute.themeId && initialRoute.themeId !== themeId) {
+      setThemeId(initialRoute.themeId);
+    }
+    if (initialRoute.screen === "workspace" && initialRoute.themeId) {
+      const key = initialRoute.themeId === "corporate" ? "office" : initialRoute.themeId === "festive" ? "banquet" : initialRoute.themeId;
+      api.switchTheme(key).then((res) => {
+        if (res?.wedding) setWedding(res.wedding);
+        if (res?.concert) setConcert(res.concert);
+      }).catch(() => null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const onPopOrHash = () => {
+      const next = parseHashRoute();
+      setScreen(next.screen);
+      setWsPage(next.wsPage);
+      if (next.themeId && next.themeId !== themeId) {
+        setThemeId(next.themeId);
+        const key = next.themeId === "corporate" ? "office" : next.themeId === "festive" ? "banquet" : next.themeId;
+        api.switchTheme(key).then((res) => {
+          if (res?.wedding) setWedding(res.wedding);
+          if (res?.concert) setConcert(res.concert);
+        }).catch(() => null);
+      }
+    };
+    window.addEventListener("popstate", onPopOrHash);
+    window.addEventListener("hashchange", onPopOrHash);
+    return () => {
+      window.removeEventListener("popstate", onPopOrHash);
+      window.removeEventListener("hashchange", onPopOrHash);
+    };
+  }, [themeId, setThemeId]);
+
   const openReg = (startImport = false) => {
     setRegStartImport(Boolean(startImport));
     setRegOpen(true);
@@ -318,6 +391,9 @@ export default function App() {
       if (res?.wedding) setWedding(res.wedding);
       if (res?.concert) setConcert(res.concert);
       setThemeId(nextTid);
+      if (nextTid === "concert" && (wsPage === "settings" || wsPage === "late_rsvp")) {
+        setWsPage("dashboard");
+      }
       setSelected(null);
       setSelectedTicketId(null);
       setSelectedOpenSeats([]);
@@ -398,8 +474,9 @@ export default function App() {
           activeThemeId={themeId}
           onSynced={(syncedTheme, res) => {
             setToast(res.message);
-            if (syncedTheme === "concert" && res.concert) setConcert(res.concert);
-            setThemeId(syncedTheme);
+            if (res.concert) setConcert(res.concert);
+            if (res.wedding) setWedding(res.wedding);
+            setThemeId(syncedTheme === "office" ? "corporate" : syncedTheme === "banquet" ? "festive" : syncedTheme);
             setScreen("workspace");
             setWsPage("dashboard");
           }}
@@ -685,16 +762,6 @@ export default function App() {
                 {lang === "kn" ? "ನೋಂದಣಿ" : "Register Guests"}
               </button>
             )}
-            {!isConcert && (
-              <button
-                type="button"
-                className="btn ghost"
-                disabled={Boolean(busy) || history.length < 2}
-                onClick={() => act("busyUndo", () => api.undo(), () => setDiff(null))}
-              >
-                {t("undo")}
-              </button>
-            )}
           </div>
         </header>
 
@@ -732,7 +799,7 @@ export default function App() {
             <div className="ws-page-head">
               <div>
                 <h2>Event Registration — {theme.label}</h2>
-                <p>Configure event categories, family/group sizes, custom fields, and import CSV guest lists.</p>
+                <p>Configure event categories, family/group sizes, and import CSV guest lists.</p>
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button type="button" className="btn ghost" onClick={() => openReg(true)}>
@@ -752,7 +819,7 @@ export default function App() {
                 <div><span>Hall Capacity</span><strong>{isConcert ? (concert?.summary?.total_capacity ?? 0) : wedding.tables.reduce((s, tb) => s + tb.capacity, 0)}</strong></div>
               </div>
               <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
-                <button type="button" className="btn primary" onClick={() => openReg(false)}>Launch 5-Step Wizard</button>
+                <button type="button" className="btn primary" onClick={() => openReg(false)}>Launch 4-Step Wizard</button>
                 <button type="button" className="btn ghost" onClick={() => openReg(true)}>↑ Import CSV / JSON</button>
                 <button type="button" className="btn ghost" onClick={() => setWsPage("guest_list")}>View Guest List</button>
                 <button type="button" className="btn ghost" onClick={() => setWsPage("allocation")}>Go to Seating Allocation</button>
@@ -924,7 +991,7 @@ export default function App() {
               setToast(`Applied custom layout to ${theme.label} floor plan!`);
             }}
           />
-        ) : wsPage === "settings" ? (
+        ) : wsPage === "settings" && themeId !== "concert" ? (
           <EventSettingsPage
             wedding={wedding}
             theme={theme}
@@ -1307,9 +1374,9 @@ export default function App() {
         activeThemeId={themeId}
         onSynced={(syncedTheme, res) => {
           setToast(res.message);
-          if (syncedTheme === "concert" && res.concert) {
-            setConcert(res.concert);
-          }
+          if (res.concert) setConcert(res.concert);
+          if (res.wedding) setWedding(res.wedding);
+          load().catch(() => null);
         }}
       />
 

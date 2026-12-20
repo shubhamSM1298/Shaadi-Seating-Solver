@@ -56,8 +56,7 @@ DEFAULT_REG_CONFIGS: Dict[str, Dict[str, Any]] = {
         "venue_capacity": 400,
         "expected_guests": 200,
         "categories": [
-            _cat("bride_family", "Bride-Side Families", 0, 1, note="Members entered in family builder"),
-            _cat("groom_family", "Groom-Side Families", 0, 1, note="Members entered in family builder"),
+            _cat("family", "Families", 0, 1, note="Members entered in family builder"),
             _cat("relatives", "Relatives", 24, 2),
             _cat("friends", "Friends", 30, 3),
             _cat("vip", "VIP Guests", 12, 1),
@@ -65,15 +64,14 @@ DEFAULT_REG_CONFIGS: Dict[str, Dict[str, Any]] = {
             _cat("wheelchair", "Wheelchair Users", 4, 1),
         ],
         "groups": [
-            {"id": "FAM-1", "name": "Family 1 (Bride Side)", "category_id": "bride_family", "side": "Bride", "members": 5},
-            {"id": "FAM-2", "name": "Family 2 (Groom Side)", "category_id": "groom_family", "side": "Groom", "members": 4},
-            {"id": "FAM-3", "name": "Family 3 (Bride Side)", "category_id": "bride_family", "side": "Bride", "members": 8},
+            {"id": "FAM-1", "name": "Family 1 (Bride Side)", "category_id": "family", "side": "Bride", "members": 5},
+            {"id": "FAM-2", "name": "Family 2 (Groom Side)", "category_id": "family", "side": "Groom", "members": 4},
+            {"id": "FAM-3", "name": "Family 3 (Bride Side)", "category_id": "family", "side": "Bride", "members": 8},
         ],
         "custom_fields": [
-            _f("family_name", "Family Name", "text", False, ""),
+            _f("side", "Bride Side / Groom Side", "radio", True, "Bride", ["Bride", "Groom"]),
             _f("relationship", "Relationship", "dropdown", False, "Relative",
                ["Grandparent", "Parent", "Couple", "Child", "Uncle", "Aunt", "Cousin", "Relative", "Friend", "VIP"]),
-            _f("side", "Bride Side / Groom Side", "radio", True, "Bride", ["Bride", "Groom"]),
             _f("contact", "Contact Number", "phone", False, ""),
             _f("accessibility", "Accessibility Requirements", "dropdown", False, "None",
                ["None", "Wheelchair Space", "Step-Free Access", "Elderly Warm Seating"]),
@@ -112,7 +110,7 @@ DEFAULT_REG_CONFIGS: Dict[str, Dict[str, Any]] = {
             _f("vip_status", "VIP Status", "checkbox", False, False),
             _f("customer_category", "Customer Category", "dropdown", False, "None",
                ["None", "Key Account", "Enterprise Client", "Strategic Partner", "Board Advisor"]),
-            _f("contact", "Contact Information", "email", False, ""),
+            _f("contact", "Email ID", "email", False, ""),
             _f("rsvp_status", "RSVP Status", "radio", True, "Confirmed", ["Confirmed", "Late RSVP", "Pending"]),
         ],
     },
@@ -201,6 +199,27 @@ def ensure_reg_store(store_obj: Any) -> Dict[str, Any]:
     for k, default_cfg in DEFAULT_REG_CONFIGS.items():
         reg["configs"].setdefault(k, copy.deepcopy(default_cfg))
         reg["guests"].setdefault(k, [])
+    # Cleanly consolidate legacy Bride-Side / Groom-Side wedding categories into single "Families"
+    w_cfg = reg["configs"].get("wedding")
+    if w_cfg and isinstance(w_cfg.get("categories"), list):
+        legacy_ids = {"bride_family", "groom_family"}
+        if any(c.get("id") in legacy_ids for c in w_cfg["categories"]):
+            has_family = any(c.get("id") == "family" for c in w_cfg["categories"])
+            legacy_sum = sum(int(c.get("count", 0) or 0) for c in w_cfg["categories"] if c.get("id") in legacy_ids)
+            next_cats = [c for c in w_cfg["categories"] if c.get("id") not in legacy_ids]
+            if not has_family:
+                next_cats.insert(0, _cat("family", "Families", legacy_sum, 1, note="Members entered in family builder"))
+            w_cfg["categories"] = next_cats
+            for grp in w_cfg.get("groups", []):
+                if grp.get("category_id") in legacy_ids:
+                    grp["category_id"] = "family"
+    # Rename Office "Contact Information" field label to "Email ID" for already-saved configs
+    o_cfg = reg["configs"].get("office")
+    if o_cfg and isinstance(o_cfg.get("custom_fields"), list):
+        for fld in o_cfg["custom_fields"]:
+            if fld.get("id") == "contact" and fld.get("label") == "Contact Information":
+                fld["label"] = "Email ID"
+                fld["type"] = "email"
     return reg
 
 

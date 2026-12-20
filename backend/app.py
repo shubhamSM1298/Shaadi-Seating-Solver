@@ -153,6 +153,8 @@ class DynamoStore:
             "versions": data.get("versions", []),
             "late_families": data.get("late_families", []),
             "late_unit_info": data.get("late_unit_info", {}),
+            "reg_families": data.get("reg_families", []),
+            "reg_unit_info": data.get("reg_unit_info", {}),
             "default_late_used": data.get("default_late_used", False),
             "office_categories": data.get("office_categories", {}),
             "office_late_ids": data.get("office_late_ids", []),
@@ -290,6 +292,8 @@ class State:
             "versions": copy.deepcopy(self.versions),
             "late_families": copy.deepcopy(self.late_families),
             "late_unit_info": {f["id"]: copy.deepcopy(self.unit_info[f["id"]]) for f in self.late_families if f["id"] in self.unit_info},
+            "reg_families": copy.deepcopy(getattr(self, "reg_families", [])),
+            "reg_unit_info": copy.deepcopy(getattr(self, "reg_unit_info", {})),
             "default_late_used": bool(self.default_late_used),
             "office_categories": copy.deepcopy(self.office_categories),
             "office_late_ids": list(self.office_late_ids),
@@ -323,6 +327,10 @@ class State:
             }
         self.unit_info = dict(self.base_unit_info)
         self.unit_info.update(copy.deepcopy(snap.get("late_unit_info", {})))
+        # Restore any guests synced from Registration Studio for this theme
+        self.reg_families = copy.deepcopy(snap.get("reg_families", []))
+        self.reg_unit_info = copy.deepcopy(snap.get("reg_unit_info", {}))
+        self.unit_info.update(self.reg_unit_info)
 
     def switch_theme(self, target_raw):
         target = self._norm_theme(target_raw)
@@ -369,6 +377,8 @@ class State:
             "versions": [],
             "late_families": [],
             "late_unit_info": {},
+            "reg_families": [],
+            "reg_unit_info": {},
             "default_late_used": False,
             "office_categories": {},
             "office_late_ids": [],
@@ -386,6 +396,8 @@ class State:
     def clear_dynamic(self):
         self.theme_cleared = False
         self.late_families = []      # accepted late RSVP units, in order
+        self.reg_families = []       # guests synced from Registration Studio
+        self.reg_unit_info = {}
         self.versions = []           # plan history, newest last
         self.default_late_used = False
         self.office_categories = {}  # unit_id -> corporate category key (Office mode only)
@@ -435,8 +447,11 @@ class State:
         self.theme_states = dyn.get("theme_states", {})
         self.theme_cleared = bool(dyn.get("theme_cleared", False))
         self.registration = dyn.get("registration", None)
+        self.reg_families = copy.deepcopy(dyn.get("reg_families", []))
+        self.reg_unit_info = copy.deepcopy(dyn.get("reg_unit_info", {}))
         self.unit_info = dict(self.base_unit_info)
         self.unit_info.update(dyn.get("late_unit_info", {}))
+        self.unit_info.update(self.reg_unit_info)
 
     def persist(self):
         self.versions = self.versions[-MAX_VERSIONS_KEPT:]
@@ -450,7 +465,9 @@ class State:
             "config": self.config,
             "versions": self.versions,
             "late_families": self.late_families,
-            "late_unit_info": {f["id"]: self.unit_info[f["id"]] for f in self.late_families},
+            "late_unit_info": {f["id"]: self.unit_info[f["id"]] for f in self.late_families if f["id"] in self.unit_info},
+            "reg_families": getattr(self, "reg_families", []),
+            "reg_unit_info": getattr(self, "reg_unit_info", {}),
             "default_late_used": self.default_late_used,
             "office_categories": self.office_categories,
             "office_late_ids": self.office_late_ids,
@@ -467,10 +484,10 @@ class State:
 
     # -- helpers
     def current_families(self):
-        if self.theme_cleared:
-            return []
+        base = [] if self.theme_cleared else self.families
+        reg_f = list(getattr(self, "reg_families", []))
         count = self.versions[-1]["late_count"] if self.versions else 0
-        return self.families + self.late_families[:count]
+        return base + reg_f + self.late_families[:count]
 
     def unit_payload(self, fam):
         info = self.unit_info[fam["id"]]
@@ -623,7 +640,7 @@ def wedding_payload():
     layout_meta = {lt["table_id"]: lt for lt in S.layout.get("tables", []) if "table_id" in lt}
     payload = {
         "active_theme": S.active_theme,
-        "meta": {**S.meta, "attending": 0} if S.theme_cleared else S.meta,
+        "meta": {**S.meta, "attending": sum(f["size"] for f in fams)} if (S.theme_cleared or getattr(S, "reg_families", [])) else S.meta,
         "hall": S.layout["hall"],
         "heaters": S.layout["heaters"], "doors": S.layout["doors"],
         "open_sides": S.layout["open_sides"], "features": S.layout.get("features", []),
@@ -2048,13 +2065,108 @@ def sync_registration_to_solver(theme: str):
                 "message": f"Synced {synced} concert registration(s). Only fully Paid tickets received confirmed seats.",
                 "concert": _concert_payload(),
             }
-        # Wedding / Office / Banquet: validate counts & report readiness (never auto-overwrite live hall plan silently)
-        summary = reg_mod.compute_registration_summary(reg["configs"][norm], guests, norm)
+        # Wedding / Office / Banquet: sync registered guests straight into the active theme's Guest List & solver state
+        if S._norm_theme(S.active_theme) != norm:
+            S.switch_theme(norm)
+        if not hasattr(S, "reg_families"):
+            S.reg_families = []
+        if not hasattr(S, "reg_unit_info"):
+            S.reg_unit_info = {}
+        base_units = S.current_families()
+        existing_names = {
+            m.get("name", "").strip().lower()
+            for u in base_units
+            for m in S.unit_info.get(u["id"], {}).get("members", [])
+        }
+        existing_ids = {u["id"] for u in base_units}
+        synced = 0
+        synced_people = 0
+        next_idx = len(S.reg_families) + 1
+        n_guest = max(
+            [int(m["guest_id"][1:]) for u in S.unit_info.values() for m in u.get("members", []) if str(m.get("guest_id", "")).startswith("G") and str(m.get("guest_id", ""))[1:].isdigit()] or [0]
+        ) + 1
+
+        for g in guests:
+            gname = str(g.get("name", "")).strip()
+            if not gname or gname.lower() in existing_names:
+                continue
+            cv = g.get("custom_values") or {}
+            cid = str(g.get("category_id") or "")
+            size = max(1, int(g.get("members", 1) or 1))
+            raw_side = str(cv.get("side") or "").strip().lower()
+            side = "bride" if raw_side == "bride" else ("groom" if raw_side == "groom" else "neutral")
+            acc_str = str(cv.get("accessibility") or "").lower()
+            wc_count = 1 if ("wheelchair" in acc_str or cid == "wheelchair") else 0
+            elderly_count = 1 if ("elderly" in acc_str or cid == "elderly" or "grandparent" in str(cv.get("relationship", "")).lower()) else 0
+            vip_flag = bool(
+                cid in ("vip", "chairman", "md", "director", "gm", "vip_guest", "important_client", "business_partner")
+                or str(cv.get("vip_status", "")).lower() in ("true", "1", "yes")
+            )
+            gtype = "friends" if cid in ("friends", "friends_relatives", "individual") else ("corporate" if norm == "office" else "family")
+
+            uid = f"R{next_idx:03d}"
+            while uid in existing_ids:
+                next_idx += 1
+                uid = f"R{next_idx:03d}"
+            existing_ids.add(uid)
+
+            members = []
+            for m_i in range(size):
+                gid = f"G{n_guest:03d}"
+                n_guest += 1
+                members.append({
+                    "guest_id": gid,
+                    "name": gname if m_i == 0 else f"{gname} ({m_i + 1})",
+                    "age": 72 if (m_i == 0 and elderly_count) else 34,
+                    "elderly": bool(m_i == 0 and elderly_count),
+                    "wheelchair": bool(m_i == 0 and wc_count),
+                    "role": cid or gtype,
+                    "vip": vip_flag,
+                })
+            fam = {
+                "id": uid,
+                "size": size,
+                "elderly": elderly_count,
+                "wheelchair": wc_count,
+                "grandparents": elderly_count,
+                "parents": 0,
+                "couples": 2 if size == 2 else 0,
+                "children": 0,
+                "friends": size if gtype == "friends" else 0,
+                "relatives": size if gtype == "family" else 0,
+                "vip": vip_flag,
+                "guests": [m["guest_id"] for m in members],
+                "side": side,
+                "group_type": gtype,
+            }
+            u_info = {
+                "type": gtype,
+                "side": side,
+                "vip": vip_flag,
+                "members": members,
+            }
+            S.reg_families.append(fam)
+            S.reg_unit_info[uid] = u_info
+            S.unit_info[uid] = u_info
+            if norm == "office":
+                S.office_categories[uid] = cid if cid else "employee"
+            existing_names.add(gname.lower())
+            synced += 1
+            synced_people += size
+            next_idx += 1
+
+        # Keep S.theme_cleared intact so previously cleared themes show ONLY the newly registered guests!
+        S.theme_states[norm] = S._capture_snapshot()
         return {
             "theme": norm,
-            "synced": len(guests),
-            "total_guests": summary["total_registered"],
-            "message": f"Validated {summary['total_registered']} {norm} guest(s) across {len(guests)} registration(s). Ready to run optimisation.",
+            "synced": synced,
+            "total_guests": sum(f["size"] for f in S.current_families()),
+            "message": (
+                f"Synced {synced} {norm} registration(s) ({synced_people} guest(s)) into the Guest List."
+                if synced > 0
+                else f"All {len(guests)} {norm} registration(s) are already in the Guest List."
+            ),
+            "wedding": wedding_payload(),
         }
 
 
@@ -2116,6 +2228,37 @@ def analyze_layout_image(body: AnalyzeImageIn):
     except Exception as exc:
         logger.warning("floorplan_cv failed: %s", exc)
         raise HTTPException(422, f"Could not analyze floor plan image: {exc}")
+
+
+class AiLayoutIn(BaseModel):
+    prompt: str = Field("", max_length=600)
+    requirements: Optional[dict] = None
+
+
+class ValidateLayoutIn(BaseModel):
+    items: list = Field(default_factory=list)
+    hall_width: float = Field(44.0, ge=10.0, le=120.0)
+    hall_height: float = Field(30.0, ge=10.0, le=90.0)
+    target_guests: Optional[int] = None
+
+
+@app.post("/api/layouts/ai-generate")
+def ai_generate_layout(body: AiLayoutIn):
+    """Generate a geometrically validated floor-plan proposal from natural language & requirements."""
+    from ai_layout import generate_ai_layout
+    return generate_ai_layout(body.prompt, body.requirements)
+
+
+@app.post("/api/layouts/validate")
+def validate_layout(body: ValidateLayoutIn):
+    """Run geometric validation (overlaps, blocked exits, aisle spacing, sightlines & fix suggestions)."""
+    from ai_layout import validate_layout_geometry
+    return validate_layout_geometry(
+        body.items,
+        hall_w=body.hall_width,
+        hall_h=body.hall_height,
+        target_guests=body.target_guests,
+    )
 
 
 @app.get("/api/layouts")
