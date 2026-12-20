@@ -76,6 +76,7 @@ export default function App() {
   const [screen, setScreen] = useState("welcome"); // "welcome" | "builder" | "workspace"
   const [wsPage, setWsPage] = useState("dashboard"); // sidebar route
   const [sbCollapsed, setSbCollapsed] = useState(false);
+  const [builderPreset, setBuilderPreset] = useState(null); // null | "fixed-mandap" | "fixed-courtyard"
   const [dim, setDim] = useState("2d"); // "2d" | "3d"
   // Dedicated independent Concert payment-based ticketing state
   const [concert, setConcert] = useState(null);
@@ -313,11 +314,12 @@ export default function App() {
       <>
         <WelcomePage
           onSelectTheme={handleEnterTheme}
-          onOpenBuilder={() => {
+          onOpenBuilder={(preset = null) => {
+            setBuilderPreset(typeof preset === "string" ? preset : null);
             setScreen("builder");
             window.scrollTo({ top: 0, behavior: "instant" });
           }}
-          onOpenRegistration={() => setRegOpen(true)}
+          onOpenRegistration={() => openReg(false)}
         />
         <RegistrationModal
           open={regOpen}
@@ -343,12 +345,15 @@ export default function App() {
     return (
       <LayoutBuilder
         initialWedding={wedding}
+        initialPreset={builderPreset}
         activeThemeLabel={theme.label}
         onBackHome={() => {
+          setBuilderPreset(null);
           setScreen("welcome");
           window.scrollTo({ top: 0, behavior: "instant" });
         }}
         onApplied={() => {
+          setBuilderPreset(null);
           load().catch(() => null);
           setScreen("workspace");
           setWsPage("floor_plan");
@@ -742,8 +747,10 @@ export default function App() {
         ) : wsPage === "layout_builder" ? (
           <LayoutBuilder
             initialWedding={wedding}
+            initialPreset={builderPreset}
             activeThemeLabel={theme.label}
             onApplied={() => {
+              setBuilderPreset(null);
               load().catch(() => null);
               setWsPage("floor_plan");
               setToast(`Applied custom layout to ${theme.label} floor plan!`);
@@ -757,9 +764,29 @@ export default function App() {
             onChangeTheme={setThemeId}
             lang={lang}
             setLang={setLang}
+            busy={Boolean(busy)}
             onOpenHallModal={() => setModalOpen(true)}
-            onOpenReg={() => setRegOpen(true)}
-            onOpenBuilder={() => setWsPage("layout_builder")}
+            onOpenReg={() => openReg(false)}
+            onOpenBuilder={(preset = null) => {
+              setBuilderPreset(typeof preset === "string" ? preset : null);
+              setWsPage("layout_builder");
+            }}
+            onApplyFixedHall={(hallCode) =>
+              act(
+                "busyGenerate",
+                () =>
+                  api.generate({
+                    hall: hallCode,
+                    seed: wedding.meta.seed,
+                    tables: hallCode === "M" ? 40 : 50,
+                    seats_per_table: 10,
+                  }),
+                () => {
+                  resetView();
+                  setToast(`Switched to fixed ${hallCode === "M" ? "Mandap Hall" : "Courtyard Hall"} layout.`);
+                }
+              )
+            }
           />
         ) : (
         <main className="workspace">

@@ -307,15 +307,72 @@ export function EventSettingsPage({
   onOpenHallModal,
   onOpenReg,
   onOpenBuilder,
+  onApplyFixedHall,
+  busy = false,
 }) {
+  const activeHallId = wedding?.hall?.id;
   return (
     <div className="ws-page-wrap">
       <div className="ws-page-head">
         <div>
           <h2>Event Settings — {theme.label}</h2>
-          <p>Configure active theme, language, hall dimensions, and reusable layouts.</p>
+          <p>Choose a fixed hall layout, customise dimensions, or switch theme and language.</p>
         </div>
       </div>
+
+      {onApplyFixedHall && (
+        <div className="ws-card" style={{ marginBottom: 16 }}>
+          <h3>Fixed Hall Layouts</h3>
+          <p className="hint-sm" style={{ marginTop: -6, marginBottom: 12 }}>
+            Switch immediately between pre-engineered architectural layouts with calibrated seating, aisles, and sightlines.
+          </p>
+          <div className="ws-fixed-grid">
+            <div className={`ws-fixed-card${activeHallId === "M" ? " active" : ""}`}>
+              <div className="ws-fixed-head">
+                <strong>Mandap Hall</strong>
+                {activeHallId === "M" && <span className="ws-pill st-paid">Active</span>}
+              </div>
+              <p>Front-centre focal {theme.isWedding ? "mandap" : "stage"}, fan-shaped arcs, buffet zones, corner heaters, emergency exits, and wheelchair routes.</p>
+              <div className="ws-fixed-meta">40 tables · 400 seats · Configurable</div>
+              <div className="ws-fixed-actions">
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={busy || activeHallId === "M"}
+                  onClick={() => onApplyFixedHall("M")}
+                >
+                  {activeHallId === "M" ? "Active Layout" : "Use Mandap Hall"}
+                </button>
+                <button type="button" className="btn ghost" onClick={() => onOpenBuilder("fixed-mandap")}>
+                  Open in Builder
+                </button>
+              </div>
+            </div>
+
+            <div className={`ws-fixed-card${activeHallId === "B" ? " active" : ""}`}>
+              <div className="ws-fixed-head">
+                <strong>Courtyard Hall</strong>
+                {activeHallId === "B" && <span className="ws-pill st-paid">Active</span>}
+              </div>
+              <p>36 m × 22 m open-side courtyard with two symmetric 5×5 table blocks flanking a central dance floor and front stage.</p>
+              <div className="ws-fixed-meta">50 tables · 500 seats · Fixed Grid</div>
+              <div className="ws-fixed-actions">
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={busy || activeHallId === "B"}
+                  onClick={() => onApplyFixedHall("B")}
+                >
+                  {activeHallId === "B" ? "Active Layout" : "Use Courtyard Hall"}
+                </button>
+                <button type="button" className="btn ghost" onClick={() => onOpenBuilder("fixed-courtyard")}>
+                  Open in Builder
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="ws-alloc-grid">
         <div className="ws-card">

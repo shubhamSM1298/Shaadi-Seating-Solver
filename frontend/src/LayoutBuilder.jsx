@@ -52,6 +52,109 @@ const PALETTE_GROUPS = [
 const FLAT_PALETTE = PALETTE_GROUPS.flatMap((g) => g.items);
 const PALETTE_MAP = Object.fromEntries(FLAT_PALETTE.map((p) => [p.type, p]));
 
+function buildFixedCourtyardItems() {
+  const out = [
+    { id: "STG1", type: "stage", label: "STAGE", x: 18, y: 2.0, w: 11.0, h: 2.9, rotation: 0, color: "#e3ebf3", stroke: "#1e4d78" },
+    { id: "DF1", type: "dance_floor", label: "Dance Floor", x: 18, y: 12.2, w: 5.0, h: 15.2, rotation: 0, color: "#f8edf4", stroke: "#6d2d6e" },
+    { id: "D1", type: "entrance", label: "Main Entrance", x: 18, y: 21.65, w: 3.2, h: 0.65, rotation: 0, doorType: "Main Entrance", accessible: true, color: "#e5f4ec", stroke: "#25704c" },
+    { id: "D2", type: "exit", label: "Side Door", x: 35.65, y: 8, w: 2.2, h: 0.6, rotation: 90, doorType: "Standard Exit", accessible: true, color: "#e6f0f7", stroke: "#3b6f99" },
+  ];
+  let idx = 1;
+  for (const [x0, sideColor, checkAcc] of [
+    [2.5, "#c4412a", (c) => c >= 3],
+    [22.3, "#18707a", (c) => c <= 1],
+  ]) {
+    for (let r = 0; r < 5; r += 1) {
+      for (let c = 0; c < 5; c += 1) {
+        const id = `T${String(idx).padStart(2, "0")}`;
+        const acc = checkAcc(c);
+        out.push({
+          id,
+          type: "round_table",
+          label: id,
+          x: round1(x0 + 2.8 * c),
+          y: round1(4.6 + 3.4 * r),
+          w: 1.9,
+          h: 1.9,
+          rotation: 0,
+          capacity: 10,
+          chairs: 10,
+          accessible: acc,
+          color: "#fffdf8",
+          stroke: acc ? "#18707a" : sideColor,
+        });
+        idx += 1;
+      }
+    }
+  }
+  return out;
+}
+
+function buildFixedMandapItems() {
+  const W = 52;
+  const H = 32;
+  const out = [
+    { id: "MANDAP", type: "mandap", label: "MANDAP", x: W / 2, y: 3.6, w: 7.2, h: 4.4, rotation: 0, color: "#fde8c9", stroke: "#b8442f" },
+    { id: "BUF1", type: "dining_area", label: "Buffet · Left", x: 11.5, y: 28.4, w: 12, h: 2.2, rotation: 0, color: "#e5f4ec", stroke: "#25704c" },
+    { id: "BUF2", type: "dining_area", label: "Buffet · Right", x: 40.5, y: 28.4, w: 12, h: 2.2, rotation: 0, color: "#e5f4ec", stroke: "#25704c" },
+    { id: "ENT1", type: "entrance", label: "Main Entrance", x: W / 2, y: 31.6, w: 4.2, h: 0.7, rotation: 0, doorType: "Main Entrance", accessible: true, color: "#e5f4ec", stroke: "#25704c" },
+    { id: "EX1", type: "emergency_exit", label: "Emergency Exit", x: 0.4, y: 12, w: 2.6, h: 0.65, rotation: 90, doorType: "Emergency Exit", accessible: true, color: "#fce9e9", stroke: "#a82828" },
+    { id: "EX2", type: "emergency_exit", label: "Emergency Exit", x: W - 0.4, y: 12, w: 2.6, h: 0.65, rotation: 90, doorType: "Emergency Exit", accessible: true, color: "#fce9e9", stroke: "#a82828" },
+  ];
+  const arcs = [6, 8, 8, 8, 10]; // 40 round tables
+  const rowYs = [9.2, 13.0, 16.8, 20.6, 24.4];
+  let idx = 1;
+  arcs.forEach((cnt, rIdx) => {
+    const half = cnt / 2;
+    const baseY = rowYs[rIdx];
+    for (let s = 0; s < 2; s += 1) {
+      const sign = s === 0 ? -1 : 1;
+      for (let k = 0; k < half; k += 1) {
+        const distFromAisle = 4.4 + k * 4.1;
+        const arcDrop = (k / Math.max(1, half)) * 1.1;
+        const id = `T${String(idx).padStart(2, "0")}`;
+        const acc = k === 0;
+        out.push({
+          id,
+          type: "round_table",
+          label: id,
+          x: round1(W / 2 + sign * distFromAisle),
+          y: round1(baseY + arcDrop),
+          w: 2.2,
+          h: 2.2,
+          rotation: 0,
+          capacity: 10,
+          chairs: 10,
+          accessible: acc,
+          color: "#fffdf8",
+          stroke: sign < 0 ? "#c4412a" : "#18707a",
+        });
+        idx += 1;
+      }
+    }
+  });
+  return out;
+}
+
+const FIXED_LAYOUTS = [
+  {
+    id: "fixed-mandap",
+    name: "Mandap Hall (Fixed · 40 tables)",
+    hallCode: "M",
+    width: 52,
+    height: 32,
+    getItems: buildFixedMandapItems,
+  },
+  {
+    id: "fixed-courtyard",
+    name: "Courtyard Hall (Fixed · 50 tables)",
+    hallCode: "B",
+    width: 36,
+    height: 22,
+    getItems: buildFixedCourtyardItems,
+  },
+];
+
 const STARTER_TEMPLATES = [
   {
     id: "tpl-wedding-classic",
@@ -218,6 +321,50 @@ function orientationFromRot(rot = 0) {
   return "North (0°)";
 }
 
+function BtnIcon({ name }) {
+  const props = {
+    width: 14,
+    height: 14,
+    viewBox: "0 0 20 20",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "1.8",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": true,
+    style: { flexShrink: 0 },
+  };
+  if (name === "save") {
+    return (
+      <svg {...props}>
+        <path d="M4 3h9l3 3v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
+        <path d="M7 3v5h6V3" />
+        <rect x="6" y="12" width="8" height="6" rx="0.8" />
+      </svg>
+    );
+  }
+  if (name === "update") {
+    return (
+      <svg {...props}>
+        <path d="M16.5 9.5a6.5 6.5 0 1 1-1.9-4.6L17 7" />
+        <path d="M17 3v4h-4" />
+      </svg>
+    );
+  }
+  if (name === "delete") {
+    return (
+      <svg {...props}>
+        <path d="M3.5 6h13" />
+        <path d="M7.5 6V4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2" />
+        <path d="M5.5 6l1 11a1 1 0 0 0 1 .9h5a1 1 0 0 0 1-.9l1-11" />
+        <line x1="8.5" y1="9.5" x2="8.5" y2="14" />
+        <line x1="11.5" y1="9.5" x2="11.5" y2="14" />
+      </svg>
+    );
+  }
+  return null;
+}
+
 function loadSavedTemplates() {
   try {
     const raw = localStorage.getItem(TEMPLATES_KEY);
@@ -227,19 +374,51 @@ function loadSavedTemplates() {
   }
 }
 
+function loadSavedLayouts() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function suggestUniqueName(baseName, existingNamesSet) {
+  const clean = String(baseName || "Custom Floor Plan")
+    .replace(/\s+[—-]\s+Copy\s+\d+$/i, "")
+    .trim();
+  let n = 1;
+  let candidate = `${clean} — Copy ${n}`;
+  while (existingNamesSet.has(candidate.toLowerCase())) {
+    n += 1;
+    candidate = `${clean} — Copy ${n}`;
+  }
+  return candidate;
+}
+
 export default function LayoutBuilder({
   initialWedding = null,
+  initialPreset = null,
   activeThemeLabel = "Wedding",
   onBackHome = null,
   onApplied = null,
 }) {
+  const initialFixed = initialPreset ? FIXED_LAYOUTS.find((f) => f.id === initialPreset) : null;
   const [layoutName, setLayoutName] = useState(
-    initialWedding ? `${activeThemeLabel} Custom Hall` : "My Custom Floor Plan"
+    initialFixed
+      ? initialFixed.name
+      : initialWedding
+      ? `${activeThemeLabel} Custom Hall`
+      : "My Custom Floor Plan"
   );
-  const [hallW, setHallW] = useState(initialWedding?.hall?.width || 36);
-  const [hallH, setHallH] = useState(initialWedding?.hall?.height || 24);
+  const [hallW, setHallW] = useState(initialFixed?.width || initialWedding?.hall?.width || 36);
+  const [hallH, setHallH] = useState(initialFixed?.height || initialWedding?.hall?.height || 24);
   const [items, setItems] = useState(() =>
-    initialWedding ? weddingToBuilderItems(initialWedding, activeThemeLabel) : STARTER_TEMPLATES[0].items
+    initialFixed
+      ? initialFixed.getItems()
+      : initialWedding
+      ? weddingToBuilderItems(initialWedding, activeThemeLabel)
+      : STARTER_TEMPLATES[0].items
   );
   const [history, setHistory] = useState([]);
   const [future, setFuture] = useState([]);
@@ -255,12 +434,21 @@ export default function LayoutBuilder({
   const [showGrid, setShowGrid] = useState(true);
   const [bgImg, setBgImg] = useState(null); // { url, name, kind, x, y, w, h, opacity, locked }
   const [templates, setTemplates] = useState(loadSavedTemplates);
+  const [savedLayouts, setSavedLayouts] = useState(loadSavedLayouts);
+  const [sourceLayoutName, setSourceLayoutName] = useState(
+    initialFixed ? initialFixed.name : initialWedding ? `${activeThemeLabel} Hall` : STARTER_TEMPLATES[0].name
+  );
+  const [saveDialog, setSaveDialog] = useState(null); // { mode: "layout" | "template", name: string, error: string }
+  const [manageOpen, setManageOpen] = useState(false);
+  const [confirmDelId, setConfirmDelId] = useState(null); // id waiting for delete confirm
   const [statusMsg, setStatusMsg] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const svgRef = useRef(null);
   const fileRef = useRef(null);
   const dragRef = useRef(null);
+  const clipboardRef = useRef([]);
+  const pasteCountRef = useRef(0);
   const scalePx = 22; // base pixels per metre inside viewBox
 
   const snapVal = useCallback((v) => (snap > 0 ? Math.round(v / snap) * snap : round1(v)), [snap]);
@@ -316,6 +504,39 @@ export default function LayoutBuilder({
           commit((prev) => prev.filter((it) => !del.has(it.id)));
           setSelectedIds([]);
         }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
+        if (selectedIds.length > 0) {
+          const picked = items.filter((it) => selectedIds.includes(it.id));
+          if (picked.length > 0) {
+            e.preventDefault();
+            clipboardRef.current = picked.map((it) => ({ ...it }));
+            pasteCountRef.current = 0;
+            setStatusMsg(`Copied ${picked.length} element${picked.length === 1 ? "" : "s"} — press Ctrl+V to paste.`);
+          }
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
+        if (clipboardRef.current.length > 0) {
+          e.preventDefault();
+          pasteCountRef.current += 1;
+          const offset = 1.5 * pasteCountRef.current;
+          const next = [...items];
+          const newIds = [];
+          for (const src of clipboardRef.current) {
+            const id = makeId(src.type, next);
+            const copy = {
+              ...src,
+              id,
+              label: PALETTE_MAP[src.type]?.category === "table" ? id : src.label,
+              x: clamp(round1(src.x + offset), 0.5, hallW - 0.5),
+              y: clamp(round1(src.y + offset), 0.5, hallH - 0.5),
+            };
+            next.push(copy);
+            newIds.push(id);
+          }
+          commit(next);
+          setSelectedIds(newIds);
+          setStatusMsg(`Pasted ${newIds.length} element${newIds.length === 1 ? "" : "s"}.`);
+        }
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
         if (selectedIds.length > 0) {
           e.preventDefault();
@@ -326,7 +547,7 @@ export default function LayoutBuilder({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedIds, undo, redo, commit]);
+  }, [selectedIds, items, hallW, hallH, undo, redo, commit]);
 
   const overlaps = useMemo(() => detectOverlaps(items), [items]);
   const selectedItems = useMemo(() => items.filter((it) => selectedIds.includes(it.id)), [items, selectedIds]);
@@ -672,29 +893,37 @@ export default function LayoutBuilder({
     }
   };
 
-  const handleSaveLayout = async () => {
+  const allExistingNames = useMemo(() => {
+    const names = new Set();
+    for (const f of FIXED_LAYOUTS) names.add(f.name.trim().toLowerCase());
+    for (const t of STARTER_TEMPLATES) names.add(t.name.trim().toLowerCase());
+    for (const t of templates) names.add(String(t.name || "").trim().toLowerCase());
+    for (const l of savedLayouts) names.add(String(l.name || "").trim().toLowerCase());
+    return names;
+  }, [templates, savedLayouts]);
+
+  const executeSaveLayout = async (finalName) => {
     setSaving(true);
     try {
       const record = {
         id: `custom-${Date.now()}`,
-        name: layoutName.trim() || "Custom Floor Plan",
+        name: finalName,
+        basedOn: sourceLayoutName || null,
         width: hallW,
         height: hallH,
-        items,
+        items: items.map((x) => ({ ...x })),
         savedAt: new Date().toISOString(),
       };
-      const existing = (() => {
-        try {
-          return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-        } catch {
-          return [];
-        }
-      })();
-      persistLocal([record, ...existing].slice(0, 15));
+      const next = [record, ...savedLayouts].slice(0, 30);
+      setSavedLayouts(next);
+      persistLocal(next, STORAGE_KEY);
+      setLayoutName(finalName);
+      setSourceLayoutName(finalName);
 
+      let backendId = null;
       const tablesOnly = items.filter((it) => PALETTE_MAP[it.type]?.category === "table");
       if (tablesOnly.length > 0 && api.saveLayout) {
-        await api
+        const res = await api
           .saveLayout({
             name: record.name,
             hall: "M",
@@ -706,42 +935,207 @@ export default function LayoutBuilder({
             theme: activeThemeLabel.toLowerCase(),
           })
           .catch(() => null);
+        backendId = res?.layout?.id || res?.id || null;
       }
-      setStatusMsg(`Saved "${record.name}" (${tableCount} tables, ${totalSeats} seats).`);
+      if (backendId) {
+        const updated = next.map((x) => (x.id === record.id ? { ...x, backendId } : x));
+        setSavedLayouts(updated);
+        persistLocal(updated, STORAGE_KEY);
+      }
+      setSaveDialog(null);
+      setStatusMsg(`Saved as new layout "${record.name}" — original layout kept unchanged.`);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSaveTemplate = () => {
-    const name = window.prompt("Template name:", layoutName || "My Template");
-    if (!name) return;
-    const tpl = { id: `tpl-${Date.now()}`, name: name.trim(), width: hallW, height: hallH, items };
+  const executeSaveTemplate = (finalName) => {
+    const tpl = {
+      id: `tpl-${Date.now()}`,
+      name: finalName,
+      basedOn: sourceLayoutName || null,
+      width: hallW,
+      height: hallH,
+      items: items.map((x) => ({ ...x })),
+    };
     const next = [tpl, ...templates];
     setTemplates(next);
     persistLocal(next, TEMPLATES_KEY);
-    setStatusMsg(`Saved reusable template "${tpl.name}".`);
+    setLayoutName(finalName);
+    setSourceLayoutName(finalName);
+    setSaveDialog(null);
+    setStatusMsg(`Saved as new template "${tpl.name}" — original kept unchanged.`);
+  };
+
+  const handleSaveLayout = () => {
+    const trimmed = layoutName.trim() || "Custom Floor Plan";
+    // If name already exists (fixed, starter, or previously saved), ALWAYS ask for a new unique name so nothing is overwritten!
+    if (allExistingNames.has(trimmed.toLowerCase())) {
+      setSaveDialog({
+        mode: "layout",
+        name: suggestUniqueName(trimmed, allExistingNames),
+        error: "",
+      });
+      return;
+    }
+    executeSaveLayout(trimmed);
+  };
+
+  const handleSaveTemplate = () => {
+    const trimmed = layoutName.trim() || "My Template";
+    const suggested = allExistingNames.has(trimmed.toLowerCase())
+      ? suggestUniqueName(trimmed, allExistingNames)
+      : trimmed;
+    setSaveDialog({ mode: "template", name: suggested, error: "" });
+  };
+
+  const confirmSaveDialog = (e) => {
+    e.preventDefault();
+    if (!saveDialog) return;
+    const finalName = saveDialog.name.trim();
+    if (!finalName) {
+      setSaveDialog((d) => ({ ...d, error: "Please enter a name for the new layout." }));
+      return;
+    }
+    if (allExistingNames.has(finalName.toLowerCase())) {
+      setSaveDialog((d) => ({
+        ...d,
+        error: `"${finalName}" already exists. Choose a different name so the original is never overwritten.`,
+      }));
+      return;
+    }
+    if (saveDialog.mode === "template") executeSaveTemplate(finalName);
+    else executeSaveLayout(finalName);
+  };
+
+  const activeSavedLayout = useMemo(
+    () => savedLayouts.find((l) => l.name === sourceLayoutName) || null,
+    [savedLayouts, sourceLayoutName]
+  );
+
+  const activeSavedTemplate = useMemo(
+    () => templates.find((t) => t.name === sourceLayoutName) || null,
+    [templates, sourceLayoutName]
+  );
+
+  const handleUpdateSavedLayout = (record) => {
+    const trimmed = layoutName.trim() || record.name;
+    // Never allow renaming onto a fixed layout or a different existing layout
+    const nameTakenByOther =
+      FIXED_LAYOUTS.some((f) => f.name.toLowerCase() === trimmed.toLowerCase()) ||
+      STARTER_TEMPLATES.some((t) => t.name.toLowerCase() === trimmed.toLowerCase()) ||
+      savedLayouts.some((l) => l.id !== record.id && l.name.toLowerCase() === trimmed.toLowerCase()) ||
+      templates.some((t) => t.name.toLowerCase() === trimmed.toLowerCase());
+    if (nameTakenByOther) {
+      setStatusMsg(`"${trimmed}" is already taken or protected. Choose a unique name or click Save As New.`);
+      return;
+    }
+    const updatedRecord = {
+      ...record,
+      name: trimmed,
+      width: hallW,
+      height: hallH,
+      items: items.map((x) => ({ ...x })),
+      updatedAt: new Date().toISOString(),
+    };
+    const next = savedLayouts.map((l) => (l.id === record.id ? updatedRecord : l));
+    setSavedLayouts(next);
+    persistLocal(next, STORAGE_KEY);
+    setLayoutName(trimmed);
+    setSourceLayoutName(trimmed);
+    setStatusMsg(`Updated saved layout "${trimmed}".`);
+  };
+
+  const handleUpdateSavedTemplate = (tpl) => {
+    const trimmed = layoutName.trim() || tpl.name;
+    const nameTakenByOther =
+      FIXED_LAYOUTS.some((f) => f.name.toLowerCase() === trimmed.toLowerCase()) ||
+      STARTER_TEMPLATES.some((t) => t.name.toLowerCase() === trimmed.toLowerCase()) ||
+      templates.some((t) => t.id !== tpl.id && t.name.toLowerCase() === trimmed.toLowerCase()) ||
+      savedLayouts.some((l) => l.name.toLowerCase() === trimmed.toLowerCase());
+    if (nameTakenByOther) {
+      setStatusMsg(`"${trimmed}" is already taken or protected. Choose a unique name or click Save As Template.`);
+      return;
+    }
+    const updatedTpl = {
+      ...tpl,
+      name: trimmed,
+      width: hallW,
+      height: hallH,
+      items: items.map((x) => ({ ...x })),
+      updatedAt: new Date().toISOString(),
+    };
+    const next = templates.map((t) => (t.id === tpl.id ? updatedTpl : t));
+    setTemplates(next);
+    persistLocal(next, TEMPLATES_KEY);
+    setLayoutName(trimmed);
+    setSourceLayoutName(trimmed);
+    setStatusMsg(`Updated saved template "${trimmed}".`);
+  };
+
+  const handleDeleteSavedLayout = (record) => {
+    const next = savedLayouts.filter((l) => l.id !== record.id);
+    setSavedLayouts(next);
+    persistLocal(next, STORAGE_KEY);
+    if (record.backendId && api.deleteLayout) {
+      api.deleteLayout(record.backendId).catch(() => null);
+    }
+    if (sourceLayoutName === record.name) {
+      setSourceLayoutName("");
+      setLayoutName("My Custom Floor Plan");
+    }
+    setConfirmDelId(null);
+    setStatusMsg(`Deleted saved layout "${record.name}".`);
+  };
+
+  const handleDeleteSavedTemplate = (tpl) => {
+    const next = templates.filter((t) => t.id !== tpl.id);
+    setTemplates(next);
+    persistLocal(next, TEMPLATES_KEY);
+    if (sourceLayoutName === tpl.name) {
+      setSourceLayoutName("");
+      setLayoutName("My Custom Floor Plan");
+    }
+    setConfirmDelId(null);
+    setStatusMsg(`Deleted saved template "${tpl.name}".`);
   };
 
   const handleLoadTemplate = (tplId) => {
     if (!tplId) return;
     if (tplId === "__active__" && initialWedding) {
+      const name = `${activeThemeLabel} Hall`;
+      setLayoutName(name);
+      setSourceLayoutName(name);
       setHallW(initialWedding.hall?.width || 36);
       setHallH(initialWedding.hall?.height || 22);
       commit(weddingToBuilderItems(initialWedding, activeThemeLabel));
       setSelectedIds([]);
-      setStatusMsg("Loaded active event hall layout.");
+      setStatusMsg(`Loaded "${name}". Saving edits will create a new named copy.`);
       return;
     }
-    const all = [...STARTER_TEMPLATES, ...templates];
+    const fixed = FIXED_LAYOUTS.find((x) => x.id === tplId);
+    if (fixed) {
+      setLayoutName(fixed.name);
+      setSourceLayoutName(fixed.name);
+      setHallW(fixed.width);
+      setHallH(fixed.height);
+      commit(fixed.getItems());
+      setSelectedIds([]);
+      setPan({ x: 0, y: 0 });
+      setZoom(1);
+      setStatusMsg(`Loaded fixed layout "${fixed.name}". Edits never overwrite it — save under a new name.`);
+      return;
+    }
+    const all = [...savedLayouts, ...STARTER_TEMPLATES, ...templates];
     const found = all.find((x) => x.id === tplId);
     if (!found) return;
     setLayoutName(found.name);
+    setSourceLayoutName(found.name);
     setHallW(found.width);
     setHallH(found.height);
     commit(found.items.map((x) => ({ ...x })));
     setSelectedIds([]);
-    setStatusMsg(`Loaded template "${found.name}".`);
+    setStatusMsg(`Loaded "${found.name}". Saving edits will create a new named layout (original untouched).`);
   };
 
   const handleApplyToTheme = async () => {
@@ -952,6 +1346,11 @@ export default function LayoutBuilder({
             onChange={(e) => setLayoutName(e.target.value)}
             aria-label="Layout name"
           />
+          {sourceLayoutName && allExistingNames.has(layoutName.trim().toLowerCase()) && (
+            <span className="lb-lock-chip" title={`"${sourceLayoutName}" is preserved. Saving creates a new copy under a different name.`}>
+              Protected · Saves as new
+            </span>
+          )}
           <span className="lb-meta-chip">{hallW} m × {hallH} m</span>
           <span className="lb-meta-chip">{tableCount} tables · {totalSeats} seats</span>
           {overlaps.size > 0 && (
@@ -967,19 +1366,75 @@ export default function LayoutBuilder({
               handleLoadTemplate(e.target.value);
               e.target.value = "";
             }}
-            aria-label="Load template"
+            aria-label="Load fixed layout or template"
           >
-            <option value="">Load Template…</option>
-            {initialWedding && <option value="__active__">Active {activeThemeLabel} Hall</option>}
-            {STARTER_TEMPLATES.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
-            {templates.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
+            <option value="">Fixed Layouts &amp; Templates…</option>
+            <optgroup label="Fixed Hall Layouts">
+              {FIXED_LAYOUTS.map((f) => (
+                <option key={f.id} value={f.id}>{f.name}</option>
+              ))}
+            </optgroup>
+            {savedLayouts.length > 0 && (
+              <optgroup label="Saved Layouts (Copies)">
+                {savedLayouts.map((l) => (
+                  <option key={l.id} value={l.id}>{l.name}</option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label="Current &amp; Starters">
+              {initialWedding && <option value="__active__">Active {activeThemeLabel} Hall</option>}
+              {STARTER_TEMPLATES.map((t) => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
+            </optgroup>
+            {templates.length > 0 && (
+              <optgroup label="Saved Templates">
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </optgroup>
+            )}
           </select>
-          <button type="button" className="btn ghost lb-sm" onClick={handleSaveTemplate}>Save As Template</button>
-          <button type="button" className="btn ghost lb-sm" onClick={handleSaveLayout} disabled={saving}>Save Layout</button>
+          <button type="button" className="btn ghost lb-sm" onClick={() => { setConfirmDelId(null); setManageOpen(true); }}>
+            Manage Saved ({savedLayouts.length + templates.length})
+          </button>
+          {(activeSavedLayout || activeSavedTemplate) && (
+            <>
+              <button
+                type="button"
+                className="btn ghost lb-sm lb-icon-btn"
+                onClick={() =>
+                  activeSavedLayout
+                    ? handleUpdateSavedLayout(activeSavedLayout)
+                    : handleUpdateSavedTemplate(activeSavedTemplate)
+                }
+                title="Save current canvas changes into this saved copy (never alters fixed originals)"
+              >
+                <BtnIcon name="update" />
+                <span>Update</span>
+              </button>
+              <button
+                type="button"
+                className="btn ghost lb-sm lb-icon-btn leb-del"
+                onClick={() => {
+                  setConfirmDelId(activeSavedLayout ? activeSavedLayout.id : activeSavedTemplate.id);
+                  setManageOpen(true);
+                }}
+                title="Delete currently loaded saved layout/template"
+              >
+                <BtnIcon name="delete" />
+                <span>Delete</span>
+              </button>
+            </>
+          )}
+          <button type="button" className="btn ghost lb-sm lb-icon-btn" onClick={handleSaveTemplate}>
+            <BtnIcon name="save" />
+            <span>Save Template</span>
+          </button>
+          <button type="button" className="btn ghost lb-sm lb-icon-btn" onClick={handleSaveLayout} disabled={saving}>
+            <BtnIcon name="save" />
+            <span>Save As New</span>
+          </button>
           <button type="button" className="btn primary lb-sm" onClick={handleApplyToTheme} disabled={saving}>
             Use in {activeThemeLabel}
           </button>
@@ -1409,6 +1864,162 @@ export default function LayoutBuilder({
           )}
         </aside>
       </div>
+
+      {manageOpen && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setManageOpen(false)}>
+          <div
+            className="modal-card lb-manage-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Manage saved layouts and templates"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-head">
+              <div>
+                <h2 style={{ fontSize: "1.15rem", margin: 0 }}>Manage Saved Layouts &amp; Templates</h2>
+                <p className="hint-sm" style={{ margin: "4px 0 0" }}>
+                  Fixed layouts are protected. Load or delete your saved copies and templates below.
+                </p>
+              </div>
+              <button type="button" className="icon-close" onClick={() => setManageOpen(false)} aria-label="Close">×</button>
+            </div>
+
+            <div className="lb-manage-body">
+              <div className="lb-manage-sec">
+                <h4>Fixed Hall Layouts (Protected)</h4>
+                {FIXED_LAYOUTS.map((f) => (
+                  <div key={f.id} className="lb-manage-row">
+                    <div>
+                      <strong>{f.name}</strong>
+                      <span>{f.width} m × {f.height} m · Cannot be overwritten or deleted</span>
+                    </div>
+                    <div className="lb-manage-actions">
+                      <button type="button" className="chip-btn" onClick={() => { handleLoadTemplate(f.id); setManageOpen(false); }}>Load</button>
+                      <span className="lb-lock-chip">Protected</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="lb-manage-sec">
+                <h4>Saved Layouts ({savedLayouts.length})</h4>
+                {savedLayouts.length === 0 ? (
+                  <p className="hint-sm">No saved custom layouts yet. Use <strong>Save As New</strong> to save a copy.</p>
+                ) : (
+                  savedLayouts.map((l) => (
+                    <div key={l.id} className="lb-manage-row">
+                      <div>
+                        <strong>{l.name}</strong>
+                        <span>{l.width} m × {l.height} m · {l.items?.length || 0} elements</span>
+                      </div>
+                      <div className="lb-manage-actions">
+                        {confirmDelId === l.id ? (
+                          <>
+                            <button type="button" className="chip-btn leb-del-solid" onClick={() => handleDeleteSavedLayout(l)}>Confirm Delete</button>
+                            <button type="button" className="chip-btn" onClick={() => setConfirmDelId(null)}>Cancel</button>
+                          </>
+                        ) : (
+                          <>
+                            <button type="button" className="chip-btn" onClick={() => { handleLoadTemplate(l.id); setManageOpen(false); }}>Load</button>
+                            <button type="button" className="chip-btn lb-icon-btn leb-del" onClick={() => setConfirmDelId(l.id)}>
+                              <BtnIcon name="delete" />
+                              <span>Delete</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="lb-manage-sec">
+                <h4>Saved Templates ({templates.length})</h4>
+                {templates.length === 0 ? (
+                  <p className="hint-sm">No saved templates yet. Use <strong>Save As Template</strong> to create one.</p>
+                ) : (
+                  templates.map((t) => (
+                    <div key={t.id} className="lb-manage-row">
+                      <div>
+                        <strong>{t.name}</strong>
+                        <span>{t.width} m × {t.height} m · {t.items?.length || 0} elements</span>
+                      </div>
+                      <div className="lb-manage-actions">
+                        {confirmDelId === t.id ? (
+                          <>
+                            <button type="button" className="chip-btn leb-del-solid" onClick={() => handleDeleteSavedTemplate(t)}>Confirm Delete</button>
+                            <button type="button" className="chip-btn" onClick={() => setConfirmDelId(null)}>Cancel</button>
+                          </>
+                        ) : (
+                          <>
+                            <button type="button" className="chip-btn" onClick={() => { handleLoadTemplate(t.id); setManageOpen(false); }}>Load</button>
+                            <button type="button" className="chip-btn lb-icon-btn leb-del" onClick={() => setConfirmDelId(t.id)}>
+                              <BtnIcon name="delete" />
+                              <span>Delete</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
+              <button type="button" className="btn ghost" onClick={() => setManageOpen(false)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {saveDialog && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setSaveDialog(null)}>
+          <form
+            className="modal-card lb-save-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Save as new layout name"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={confirmSaveDialog}
+          >
+            <div className="modal-head">
+              <div>
+                <h2 style={{ fontSize: "1.15rem", margin: 0 }}>
+                  {saveDialog.mode === "template" ? "Save As New Template" : "Save As New Layout"}
+                </h2>
+                <p className="hint-sm" style={{ margin: "4px 0 0" }}>
+                  <strong>{sourceLayoutName}</strong> will <strong>not</strong> be overwritten. Enter a different name to save your changes separately.
+                </p>
+              </div>
+              <button type="button" className="icon-close" onClick={() => setSaveDialog(null)} aria-label="Close">×</button>
+            </div>
+            <label style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 12, fontSize: "0.84rem", fontWeight: 600 }}>
+              <span>New {saveDialog.mode === "template" ? "Template" : "Layout"} Name</span>
+              <input
+                type="text"
+                autoFocus
+                className="lb-name-input"
+                style={{ width: "100%", padding: "8px 10px" }}
+                value={saveDialog.name}
+                onChange={(e) => setSaveDialog((d) => ({ ...d, name: e.target.value, error: "" }))}
+                placeholder="e.g. Mandap Hall — Reception Edition"
+              />
+            </label>
+            {saveDialog.error && (
+              <p style={{ color: "var(--crimson)", fontSize: "0.8rem", fontWeight: 600, margin: "8px 0 0" }}>
+                {saveDialog.error}
+              </p>
+            )}
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
+              <button type="button" className="btn ghost" onClick={() => setSaveDialog(null)}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={saving}>
+                {saveDialog.mode === "template" ? "Save New Template" : "Save New Layout"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

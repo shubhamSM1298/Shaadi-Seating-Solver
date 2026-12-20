@@ -361,11 +361,14 @@ export default function WelcomePage({ onSelectTheme, onOpenBuilder, onOpenRegist
               <span>Export PNG &amp; PDF</span>
             </div>
             <div className="wp-hero-actions">
-              <button type="button" className="btn primary wp-cta-lg" onClick={onOpenBuilder}>
+              <button type="button" className="btn primary wp-cta-lg" onClick={() => onOpenBuilder(null)}>
                 Open Layout Builder
               </button>
-              <button type="button" className="btn ghost wp-cta-lg" onClick={onOpenRegistration}>
-                Configure Registration
+              <button type="button" className="btn ghost wp-cta-lg" onClick={() => onOpenBuilder("fixed-mandap")}>
+                Mandap Hall Layout
+              </button>
+              <button type="button" className="btn ghost wp-cta-lg" onClick={() => onOpenBuilder("fixed-courtyard")}>
+                Courtyard Hall Layout
               </button>
             </div>
           </div>

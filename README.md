@@ -85,9 +85,18 @@ Above **12,000 unit-table pairs**, the shared engine automatically switches to *
 
 ## Key Features Implemented
 
-- **5-Step Dynamic Event Registration Studio** (`Create Event / Register`): Theme switcher, customisable categories & ticket prices, Family/Group member builder, 8-type custom field builder (`Text`, `Number`, `Dropdown`, `Radio`, `Checkbox`, `Date`, `Phone`, `Email`), reusable templates, live expected-revenue calculation, **CSV bulk import**, full CRUD, duplicate rejection, and explicit `Send to Seating Engine` handoff.
-- **Two-Step Late RSVP Seat Reallocation (Office & Concert)**: `Preview Reallocation` → `Guest | Previous Seat | Proposed Seat` table → `Confirm Reallocation` / `Cancel Reallocation` → affected-guest notification summary → persistent **Seat Change History**.
-- **Interactive 2D + 3D Floor Plans**: Zoom/pan, sightlines, wheelchair routes, 4 corporate section bands, row-wise Concert seat map with clickable seats & payment actions, sunlit Three.js 3D hall preview.
+- **Welcome Page & Event Theme Selector** (`WelcomePage.jsx`): Landing page with `Event Seating Management System` header (`Home`, `Features`, `About`, `Help`), hero headline (*"Design Your Event. Organise Your Guests. Perfect Every Seat."*), **Explore Event Themes** / **Build Your Own Layout** CTAs, and 4 interactive theme cards (**Wedding**, **Office**, **Concert**, **Banquet**) with bespoke offline SVG floor plan previews.
+- **Collapsible Event Workspace Sidebar** (`WorkspaceSidebar.jsx`, `WorkspacePages.jsx`): Persistent, collapsible left navigation keeping the active theme visible across all pages — **Main Navigation** (`Dashboard`, `Floor Plan`), **Guest Management** (`Registration`, `Guest List`, `Seating Allocation`, `Late RSVP / Reallocation`), and **Layout and Settings** (`Layout Builder`, `Event Settings`).
+- **Dedicated 2D + 3D Layout Builder Studio** (`LayoutBuilder.jsx`, `LayoutBuilder3D.jsx`):
+  - **21 Design Elements** grouped into *Seating* (Round/Rect/Square tables, Chair, VIP seating, Sofa), *Stage & Zones* (Stage, Mandap, Dining area, Reception desk, Dance floor), *Doors & Structure* (Entrance, Exit, Door, Emergency exit, Pillar, Wall, Partition), and *Annotations* (Custom shape, Text label, Measurement line).
+  - **Window-Captured Drag & Drop + Keyboard Copy-Paste**: Smooth pointer dragging of canvas objects and left-palette elements (with floating ghost preview, never drops on fast mouse movement), multi-select (`Shift+click`), keyboard copy-paste (`Ctrl+C`/`Ctrl+V` or `Cmd+C`/`Cmd+V` with cascading offsets and unique IDs), resize handle, rotation, align/distribute, snap-to-grid, undo/redo (`Ctrl+Z`/`Ctrl+Y`), and live overlap detection.
+  - **Bottom-Center Floating Dock**: Toggle seamlessly between **`Drag | Click`** interaction modes (`Drag` moves objects or pans canvas; `Click` selects/inspects or arms click-to-place) and **`2D | 3D`** views.
+  - **Live Three.js 3D Preview**: Real-time 3D rendering of all placed elements with OrbitControls, click-to-select syncing with the Properties Panel, and **`3D Iso`**, **`Stage View`**, and **`Top-Down`** camera presets.
+  - **Fixed Hall Layouts & Safe Copy-on-Write Management**: Built-in protected **`Mandap Hall (Fixed · 40 tables)`** and **`Courtyard Hall (Fixed · 50 tables)`** presets (also selectable in **Event Settings** and quick-launchable from the **Welcome Page**). Editing a fixed or saved layout never overwrites the original — **`Save As New`** prompts for a unique name and blocks duplicates. Icon-labeled **`Update`**, **`Delete`**, **`Save Template`**, and **`Save As New`** controls plus the **`Manage Saved`** modal let you **Load**, **Update** (user-saved copies/templates only), or **Delete** with inline confirmation while keeping fixed layouts protected.
+  - **Reference Floor Plan Import & Export**: Upload `PNG`, `JPG/JPEG`, `SVG`, or `PDF` as an adjustable background layer (position, size, opacity, lock toggle), click **`Use in <Theme>`** to sync tables to `/api/layout/geometry`, and export **PNG** or **PDF**.
+- **5-Step Dynamic Event Registration Studio & Import Data** (`RegistrationModal.jsx`): Theme switcher, customisable categories & ticket prices, Family/Group member builder, 8-type custom field builder (`Text`, `Number`, `Dropdown`, `Radio`, `Checkbox`, `Date`, `Phone`, `Email`), reusable templates, live expected-revenue calculation, prominent **`↑ Import Data`** button (file upload / drag-and-drop for `.csv`, `.tsv`, `.txt`, `.json`, **Load Sample**, **Download Sample CSV**, live row detection), full CRUD, duplicate rejection, and explicit `Send to Seating Engine` handoff.
+- **Two-Step Late RSVP Seat Reallocation (Office & Concert)**: `Preview Reallocation` → `Guest | Previous Seat | Proposed Seat` table → `Confirm Reallocation` / `Cancel Reallocation` → affected-guest notification summary → persistent **Seat Change History**, plus live move arrows on the 2D floor plan.
+- **Interactive 2D + 3D Floor Plans & Exact Error Diagnostics**: Zoom/pan, sightlines, wheelchair routes, 4 corporate section bands, row-wise Concert seat map with clickable seats & payment actions (with `409` duplicate cancel/refund guard and exact seat-in-place release), sunlit Three.js 3D hall preview, and detailed infeasibility diagnostics from `/api/solve`.
 - **Live Analytics Dashboards**: KPI cards, optimisation engine telemetry strip (`Strategy`, `Algorithm`, `Score / 100`, `Time`, `Iterations`, `Violations`), filterable Table / Ticket directories.
 - **Sample Datasets**: Four independent validated Indian event CSV datasets + consolidated `seating_assignments.csv` in [`datasets/`](datasets/README.md).
 
@@ -158,9 +167,14 @@ Set `VITE_API_URL` in **AWS Amplify Hosting** to the output `ApiFunctionUrl` (no
 │   ├── repair_rsvp.py          # Minimal-movement Wedding/Banquet late-RSVP repair
 │   └── seating_solver.py       # Legacy CLI wrapper & data loader
 ├── frontend/src/
-│   ├── App.jsx                 # Workspace routing, themes, masthead, approval toasts
+│   ├── App.jsx                 # Welcome/Builder/Workspace router, themes, masthead, toasts
+│   ├── WelcomePage.jsx         # Landing page, hero CTAs, 4 theme cards, Features/About/Help
+│   ├── WorkspaceSidebar.jsx    # Collapsible persistent left sidebar navigation
+│   ├── WorkspacePages.jsx      # Guest List, Seating Allocation & Event Settings views
+│   ├── LayoutBuilder.jsx       # 2D drag-and-drop floor plan editor + Drag/Click & 2D/3D dock
+│   ├── LayoutBuilder3D.jsx     # Live Three.js 3D preview for custom Layout Builder designs
 │   ├── ConcertStudio.jsx       # Dedicated row-wise Concert Seat Map, booking & revenue UI
-│   ├── RegistrationModal.jsx   # 5-step dynamic Registration Studio popup
+│   ├── RegistrationModal.jsx   # 5-step Registration Studio + Import Data (CSV/TSV/TXT/JSON)
 │   ├── ReallocationPreview.jsx # Shared Late RSVP preview, approve/reject & history UI
 │   ├── Dashboard.jsx           # Theme-aware KPIs, telemetry strip & directories
 │   ├── FloorPlan.jsx           # Interactive 2D SVG architectural floor plan
@@ -183,7 +197,8 @@ Set `VITE_API_URL` in **AWS Amplify Hosting** to the output `ApiFunctionUrl` (no
 Both suites executed and passed locally:
 - **`python tests/test_seating_engine.py`:** `PASS` across Concert (`0.0004s`, `0` late moves), Office (`OPTIMAL`, Chairman prestige `100.0`, `0` violations), Wedding (`OPTIMAL`, `0` violations), Banquet (`OPTIMAL`, `95.3%` packing), 1,000-guest scale test (`0.27s`, `0` violations), Shared validators, and API integration.
 - **`python tests/test_api_and_aws.py`:** `PASS` across 7-key partitioned `DynamoStore` round-trip, legacy `wedding#current` fallback, `/api/health`, `422`/`404` edge cases, `Dockerfile` completeness (`app.py` + `registration.py` + `solver/`), and zero hardcoded AWS secrets scan.
-- **`npm --prefix frontend run build`:** `PASS` (`42 modules transformed`, `0` errors).
+- **`npm --prefix frontend run build`:** `PASS` (`47 modules transformed`, `0` errors).
+- **Browser Visual Verification (`http://localhost:5173/`):** `PASS` across Welcome Page, Layout Builder (Drag mode, Click-to-place mode, bottom-center `Drag | Click` + `2D | 3D` dock, live 3D view, Fixed Mandap & Courtyard presets, protected `Save As New`, `Manage Saved` Delete confirmation, `Ctrl+C` copy, and Update/Delete/Save icons), Office workspace collapsible sidebar, and Registration **`↑ Import Data`** flow (`0` JS console errors; automated `Ctrl+V` skipped due to browser sandbox policy).
 
 ---
 
@@ -199,9 +214,9 @@ Both suites executed and passed locally:
 
 | Timestamp | Visual Action | Talking Point |
 | :--- | :--- | :--- |
-| **0:00 – 0:25** | Open live **Event Seating Studio** on **Wedding** 2D plan | *"Manual event seating breaks under real constraints — families split, wheelchairs blocked, VIPs displaced. Event Seating Studio solves four distinct event types with provably valid plans in under a second."* |
-| **0:25 – 0:55** | Click **Seat everyone**, show **2D sightlines**, click **3D** and orbit hall | *"Our shared OR-Tools engine uses greedy warm-starting to place 322 guests in 0.48s with zero violations — keeping families together, conflicts apart, and wheelchair routes clear, all in 2D and 3D."* |
-| **0:55 – 1:30** | Switch theme to **Office** → **Late RSVP** → `Chairman` → **Preview Reallocation** → **Confirm** | *"In Office mode, wedding rules disappear completely. A late Chairman never goes to the back row — the system previews the exact minimal seat moves, waits for organiser approval, logs history, and notifies affected guests."* |
-| **1:30 – 2:05** | Switch theme to **Concert** → show 3-section Seat Map → preview **Partial** ticket (blocked!) → preview **Paid VIP Platinum** (`0 moved`) → **Dashboard** | *"Concert is strictly payment-based with zero heating or elderly logic. Partial payments are blocked automatically, paid VIPs land in Section 1 with zero downgrades, and refunds release seats instantly."* |
-| **2:05 – 2:35** | Click **Create Event / Register** → step through **Concert revenue**, **Wedding Family Builder**, **8-type Custom Fields**, **CSV Import** | *"Organisers configure everything dynamically across all 4 themes — custom fields, family sizes, reusable templates, CSV import, and live revenue calculation — before explicitly sending guests to the solver."* |
-| **2:35 – 3:00** | Show **Dashboard telemetry strip**, **Hindi/Telugu switch**, and **AWS architecture diagram** | *"Everything runs serverlessly on AWS Amplify, Lambda containers with OR-Tools, partitioned DynamoDB, and CloudWatch JSON logs — scaling to 1,000 guests in 0.27s across 7 Indian languages. Thank you!"* |
+| **0:00 – 0:25** | Open **Welcome Page**, briefly hover the 4 theme cards, then click **Explore Wedding** | *"Manual event seating breaks under real constraints — families split, wheelchairs blocked, VIPs displaced. Event Seating Studio gives each event type its own workspace, registration rules, and provably valid solver."* |
+| **0:25 – 0:55** | Click **Seat everyone**, show **2D sightlines**, click **3D**, and orbit hall | *"Our shared OR-Tools engine uses greedy warm-starting to place 322 guests in 0.48s with zero violations — keeping families together, conflicts apart, and wheelchair routes clear, all in 2D and 3D."* |
+| **0:55 – 1:25** | Switch to **Office** → **Late RSVP** → `Chairman` → **Preview Reallocation** → **Confirm** | *"In Office mode, wedding rules disappear completely. A late Chairman never goes to the back row — the system previews the exact minimal seat moves, waits for organiser approval, logs history, and notifies affected guests."* |
+| **1:25 – 1:55** | Switch to **Concert** → show 3-section Seat Map → preview **Partial** ticket (blocked!) → preview **Paid VIP Platinum** (`0 moved`) → **Dashboard** | *"Concert is strictly payment-based with zero heating or elderly logic. Partial payments are blocked automatically, paid VIPs land in Section 1 with zero downgrades, and refunds release seats instantly."* |
+| **1:55 – 2:30** | Open **Layout Builder** → drag/place a table in 2D using the bottom-center **`Drag \| Click`** dock → toggle **`3D`** → open **Register Guests → `↑ Import Data`** | *"Organisers can design custom floor plans from scratch or over an imported blueprint, toggle smoothly between Drag/Click and 2D/3D, and import guests from CSV, TSV, TXT, or JSON before sending them straight to the solver."* |
+| **2:30 – 3:00** | Show **Dashboard telemetry strip**, **Hindi/Telugu switch**, and **AWS architecture diagram** | *"Everything runs serverlessly on AWS Amplify, Lambda containers with OR-Tools, partitioned DynamoDB, and CloudWatch JSON logs — scaling to 1,000 guests in 0.27s across 7 Indian languages. Thank you!"* |
